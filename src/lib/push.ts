@@ -164,7 +164,17 @@ export async function enablePush(): Promise<{ ok: boolean; message?: string }> {
     }
     pushStore.set({ enabled: true, promptDismissed: true });
     persist();
-    const ok = await register(await currentExpoToken());
+    let token: string;
+    try {
+      token = await currentExpoToken();
+    } catch (err) {
+      // Android: no Firebase config (google-services.json) in this build; iOS: no APNs entitlement
+      console.warn('Expo push token unavailable:', err);
+      const message = 'This app build cannot receive notifications yet. Please update the app.';
+      pushStore.set({ message });
+      return { ok: false, message };
+    }
+    const ok = await register(token);
     return ok ? { ok } : { ok, message: pushStore.get().message };
   } catch {
     const message = 'Could not turn on notifications. Check your internet connection and try again.';
