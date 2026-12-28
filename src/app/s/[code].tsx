@@ -3,12 +3,14 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ErrorBanner, ServiceCard } from '@/components/controls';
+import { ShopLocation } from '@/components/maps/ShopLocation';
 import { Banner, Body, Button, EmptyState, Icon } from '@/components/ui';
 import { CATEGORY_TITLE, groupByCategory, selectionMode, toggleProduct, type CatalogProduct, type PublicShop } from '@/lib/catalog';
 import { openChat } from '@/lib/chat';
 import { getShop } from '@/lib/data';
 import { draftStore, startDraft } from '@/lib/draft';
 import { apiError, errorMessage } from '@/lib/errors';
+import { pointToLatLng } from '@/lib/geo';
 import { normaliseShopCode } from '@/lib/links';
 import { useStore } from '@/lib/store';
 import { radius, space, type, useTheme } from '@/theme';
@@ -81,6 +83,7 @@ export default function ShopScreen() {
   const selected = draft.shop?.id === shop.id ? draft.selected : [];
   const mode = selectionMode(selected, products);
   const address = [shop.address.street, shop.address.city, shop.address.state, shop.address.zipCode].filter(Boolean).join(', ');
+  const at = pointToLatLng(shop.location);
 
   const toggle = (p: CatalogProduct) => draftStore.set({ selected: toggleProduct(selected, p.id, products), checkout: undefined });
 
@@ -110,6 +113,7 @@ export default function ShopScreen() {
               <Text style={[type.subhead, { color: colors.textSecondary, flex: 1 }]}>{shop.openHours}</Text>
             </View>
           ) : null}
+          {at ? <ShopLocation at={at} name={shop.name} /> : null}
           <Button title="Chat with shop" variant="plain" icon={{ ios: 'bubble.left.and.bubble.right', android: 'chat' }} onPress={() => openChat(shop.code)} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
         </View>
 

@@ -1,27 +1,30 @@
 import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { ErrorBanner } from '@/components/controls';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Chip, ErrorBanner } from '@/components/controls';
+import { ShopsMap } from '@/components/maps/ShopsMap';
 import { Body, Button, Card, Field, Icon, Row, Screen, Section } from '@/components/ui';
 import { WEB_HOSTS } from '@/lib/config';
 import { getNearby, type NearbyShop } from '@/lib/data';
 import { apiError, errorMessage } from '@/lib/errors';
+import { formatDistance, shopMarkers, type LatLng } from '@/lib/geo';
 import { parseShopCode } from '@/lib/links';
 import { radius, space, type, useTheme } from '@/theme';
 
-type Nearby = { state: 'idle' | 'asking' | 'denied' | 'loading' | 'done' | 'error'; shops: NearbyShop[]; error?: string };
+type Nearby = { state: 'idle' | 'asking' | 'denied' | 'loading' | 'done' | 'error'; shops: NearbyShop[]; at?: LatLng; error?: string };
 
-function km(d?: number) {
-  if (d === undefined) return undefined;
-  return d < 1 ? `${Math.round(d * 1000)} m` : `${d.toFixed(1)} km`;
-}
+const km = formatDistance;
+const LIST_LIMIT = 10;
 
 export default function Home() {
   const { colors } = useTheme();
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState<string>();
   const [nearby, setNearby] = useState<Nearby>({ state: 'idle', shops: [] });
+  const [view, setView] = useState<'list' | 'map'>('list');
+  const [mapFailed, setMapFailed] = useState(false);
+  const markers = useMemo(() => shopMarkers(nearby.shops), [nearby.shops]);
 
   const load = useCallback(async (ask: boolean) => {
     try {
@@ -38,7 +41,7 @@ export default function Home() {
       const pos = (await Location.getLastKnownPositionAsync({ maxAge: 10 * 60_000 })) ?? (await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }));
       const res = await getNearby({ lat: pos.coords.latitude, lng: pos.coords.longitude });
       if (!res.ok) throw new Error(apiError(res, 'Could not load shops'));
-      setNearby({ state: 'done', shops: (res.data.shops ?? []).slice(0, 10) });
+      setNearby({ state: 'done', shops: res.data.shops ?? [], at: { lat: pos.coords.latitude, lng: pos.coords.longitude } });
     } catch (e) {
       setNearby({ state: 'error', shops: [], error: errorMessage(e) });
     }
@@ -111,7 +114,17 @@ export default function Home() {
           </Card>
         </Section>
 
-        <Section title="Shops near you">
+        <Section
+          title="Shops near you"
+          action={
+            nearby.shops.length > 0 && markers.length > 0 && !mapFailed ? (
+              <View style={styles.toggle} accessibilityRole="radiogroup" accessibilityLabel="Show shops as">
+                <Chip label="List" selected={view === 'list'} onPress={() => setView('list')} />
+                <Chip label="Map" selected={view === 'map'} onPress={() => setView('map')} />
+              </View>
+            ) : null
+          }
+        >
           {nearby.state === 'done' && nearby.shops.length === 0 ? <Body>No FunPrinting shops near you yet. Scan a shop&apos;s QR code instead.</Body> : null}
           {nearby.state === 'error' && nearby.error ? <ErrorBanner message={nearby.error} onRetry={() => load(false)} /> : null}
           {nearby.state === 'idle' || nearby.state === 'asking' || nearby.state === 'denied' ? (
@@ -125,9 +138,22 @@ export default function Home() {
             </Card>
           ) : null}
           {nearby.state === 'loading' ? <Body>Finding shops near you…</Body> : null}
-          {nearby.shops.length > 0 ? (
+          {mapFailed && nearby.shops.length > 0 ? <Body tone="tertiary">The map could not load on this phone, so shops are shown as a list.</Body> : null}
+          {nearby.shops.length > 0 && view === 'map' && !mapFailed && markers.length > 0 ? (
+            <ShopsMap
+              shops={markers}
+              user={nearby.at}
+              onOpen={(c) => router.push({ pathname: '/s/[code]', params: { code: c } })}
+              onFail={() => {
+                setMapFailed(true);
+                setView('list');
+              }}
+              fallback={null}
+            />
+          ) : null}
+          {nearby.shops.length > 0 && (view === 'list' || mapFailed || markers.length === 0) ? (
             <Card style={{ paddingVertical: space.xs }}>
-              {nearby.shops.map((s, i) => (
+              {nearby.shops.slice(0, LIST_LIMIT).map((s, i) => (
                 <Row
                   key={s.shopId}
                   first={i === 0}
@@ -147,5 +173,6 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
+  toggle: { flexDirection: 'row', gap: space.xs },
   scan: { borderRadius: radius.lg, padding: space.xl, alignItems: 'center', gap: space.sm, minHeight: 180, justifyContent: 'center' },
 });
