@@ -3,8 +3,9 @@ import { useCallback, useMemo, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, Text, View } from 'react-native';
 import { Banner, Button, Card, EmptyState, Pill, Screen } from '@/components/ui';
 import { HandoverCodeModal } from '@/components/HandoverCodeModal';
+import { JobTools } from '@/components/JobTools';
 import { codOrderAction } from '@/lib/chat';
-import { canBookCourier, fulfilmentLabel, fulfilmentOf, nextStatuses, partnerShare, STATUS_LABEL } from '@/lib/jobLogic';
+import { canBookCourier, fulfilmentLabel, fulfilmentOf, needsCashCollection, needsShopAction, nextStatuses, partnerShare, STATUS_LABEL, troubleText } from '@/lib/jobLogic';
 import { api } from '@/lib/session';
 import { space, type, useTheme, type Tone } from '@/theme';
 
@@ -27,7 +28,19 @@ type Order = {
     scheduledSlot?: { date: string; label: string };
   };
   shiprocket?: { awbCode?: string; courierName?: string };
-  job?: { printedBy?: { deviceName?: string; printer?: string } };
+  shopName?: string;
+  job?: {
+    jobId?: string;
+    status?: string;
+    printedBy?: { deviceName?: string; printer?: string };
+    printedAt?: string;
+    leaseUntil?: string;
+    lastError?: string;
+    needsAttention?: string | boolean | null;
+    failureCount?: number;
+    reprintCount?: number;
+    shopName?: string;
+  };
 };
 
 const FILTERS = [
@@ -107,26 +120,31 @@ export default function OrdersScreen() {
     load();
   };
 
-  const move = async (order: Order, status: string, cashCollected = false) => {
+  const collectCash = async (order: Order) => {
+    // Only the shop confirms cash (COD endpoint); the customer's QR scan does not settle it
+    const res = await codOrderAction(order.orderId, 'mark_collected').catch(() => null);
+    if (!res?.ok || res.data.success === false) Alert.alert('Could not record the cash', res?.data?.error || 'Check your connection and try again.');
+    load();
+  };
+  const move = async (order: Order, status: string) => {
     // Shop delivery: the customer's code proves the handover
     if (status === 'delivered' && fulfilmentOf(order) === 'shop') {
       setCodeError(undefined);
       setHandover(order);
       return;
     }
-    if (status === 'completed' && order.paymentMethod === 'cod' && order.paymentStatus !== 'completed' && !cashCollected) {
+    if (needsCashCollection(order, status)) {
       Alert.alert(
-        `Confirm cash payment for #${order.orderId}`,
-        `Ask the customer to scan the Order Summary QR slip to auto-complete, or confirm you collected ₹${Math.round(order.amount || 0)} cash.`,
+        `Collect ₹${Math.round(order.amount || 0)} for #${order.orderId}`,
+        'Cash on Pickup: take the cash from the customer, then confirm here. Only your shop can mark it paid; the customer cannot.',
         [
           { text: 'Cancel', style: 'cancel' },
-          { text: `Cash ₹${Math.round(order.amount || 0)} collected`, onPress: () => void move(order, 'completed', true) },
+          { text: `Cash ₹${Math.round(order.amount || 0)} received`, onPress: () => void collectCash(order) },
         ]
       );
       return;
     }
-    const body = cashCollected ? { status, cashCollected: true } : { status };
-    const res = await api(`/api/partner/orders/${encodeURIComponent(order.orderId)}`, { method: 'PATCH', body }).catch(() => null);
+    const res = await api(`/api/partner/orders/${encodeURIComponent(order.orderId)}`, { method: 'PATCH', body: { status } }).catch(() => null);
     if (!res?.ok) Alert.alert('Could not update the order', (res?.data as { error?: string })?.error || 'Check your connection and try again.');
     load();
   };
@@ -266,17 +284,18 @@ export default function OrdersScreen() {
           o.status !== 'pending_cod_approval';
         const name = o.originalFileName || o.originalFileNames?.[0] || 'Document';
         const files = o.originalFileNames?.length ?? 1;
+        const shopName = o.shopName || o.job?.shopName;
+        const trouble = o.job && needsShopAction(o.job) ? troubleText(o.job) : null;
         return (
-          <Pressable
-            key={o.orderId}
-            onPress={() => chooseStatus(o)}
-            disabled={!next.length && !book && !canNoShow}
-            accessibilityRole="button"
-            accessibilityLabel={`Order ${o.orderId}, ${STATUS_LABEL[o.status] ?? o.status}`}
-            accessibilityHint={book ? 'Book the courier pickup' : next.length === 1 ? `Mark as ${STATUS_LABEL[next[0]] ?? next[0]}` : next.length ? 'Change the order status' : undefined}
-            style={({ pressed }) => [pressed && { opacity: 0.7 }]}
-          >
-            <Card>
+          <Card key={o.orderId} tone={trouble ? 'danger' : undefined}>
+            <Pressable
+              onPress={() => chooseStatus(o)}
+              disabled={!next.length && !book && !canNoShow}
+              accessibilityRole="button"
+              accessibilityLabel={`Order ${o.orderId}, ${STATUS_LABEL[o.status] ?? o.status}`}
+              accessibilityHint={book ? 'Book the courier pickup' : next.length === 1 ? `Mark as ${STATUS_LABEL[next[0]] ?? next[0]}` : next.length ? 'Change the order status' : undefined}
+              style={({ pressed }) => [{ gap: space.md }, pressed && { opacity: 0.7 }]}
+            >
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space.sm }}>
                 <Text style={[type.headline, { color: colors.text, flex: 1 }]} numberOfLines={1}>
                   {o.orderId}
@@ -304,6 +323,7 @@ export default function OrdersScreen() {
               <Text style={[type.footnote, { color: colors.textSecondary }]}>
                 {o.deliveryOption?.partnerDeliveryPoint ? `Point: ${o.deliveryOption.partnerDeliveryPoint}` : fulfilmentLabel(o)}
                 {o.deliveryOption?.scheduledSlot?.date ? ` · ${o.deliveryOption.scheduledSlot.date} (${o.deliveryOption.scheduledSlot.label})` : ''}
+                {shopName ? ` · ${shopName}` : ''}
                 {o.job?.printedBy ? ` · Printed on ${[o.job.printedBy.deviceName, o.job.printedBy.printer].filter(Boolean).join(' · ') || 'a shop device'}` : ''}
               </Text>
               {book ? (
@@ -313,8 +333,12 @@ export default function OrdersScreen() {
               ) : next.length ? (
                 <Text style={[type.footnote, { color: colors.primary }]}>Tap to update status</Text>
               ) : null}
-            </Card>
-          </Pressable>
+              {trouble ? <Text style={[type.footnote, { color: colors.danger }]}>{trouble}</Text> : null}
+            </Pressable>
+            {o.job?.jobId ? (
+              <JobTools jobId={o.job.jobId} job={o.job} order={o} label={`#${o.orderId}`} paymentMethod={o.paymentMethod} onDone={load} />
+            ) : null}
+          </Card>
         );
       })}
 
