@@ -35,15 +35,15 @@ cleartext HTTP allowed for that, which release builds do not have).
 
 | Route | Screen |
 |---|---|
-| `/` (`src/app/index.tsx`) | Scan shop QR, type a shop code, shops near you (location), My orders |
+| `/` (`src/app/index.tsx`) | Scan shop QR, type a shop code, shops near you as a list or map (location), My orders |
 | `/scan` | Camera QR scanner (`https://<web>/s/<code>` or a bare 6-character code) |
-| `/s/[code]` | Shop: name, address, hours, services grouped Documents / Finishing / Photo, Choose files / photos |
+| `/s/[code]` | Shop: name, address, hours, small map with Directions, services grouped Documents / Finishing / Photo, Choose files / photos |
 | `/order/documents` | Pick PDF, Word or image files; upload with progress; per-file colour, colour pages, sides, size, copies, binding, lamination, plastic file |
 | `/order/photos` | Passport photos, ID card copy, mini prints: camera or library, crop (drag, pinch, rotate), `/api/photo-sheet` preview and low-resolution warning |
-| `/order/checkout` | Contact details, pickup at shop / pickup point / home delivery, pickup slot, online or cash at pickup, the shop's price before paying |
+| `/order/checkout` | Contact details, pickup at shop / pickup point / home delivery (optional map pin with address search), pickup slot, online or cash at pickup, the shop's price before paying |
 | `/payment/[ref]` | Opens the Razorpay payment link and waits for `/api/payments/<ref>` to be paid |
 | `/orders`, `/orders/[id]` | My orders; order detail with progress, pickup time, shop contact, Chat with shop, Complete payment, pickup confirmation |
-| `/account` | Sign in, sign out, email |
+| `/account` | Sign in, sign out, email, order notifications |
 | `/callback` | `funprinting://callback` sign-in return |
 
 ## Server APIs used
@@ -60,6 +60,44 @@ Orders: `GET /api/shops/{code}`, `GET /api/partners/nearby`, `POST /api/upload-p
 There is no quote endpoint: `POST /api/checkout` creates the order (unpaid) and returns its price, which the
 checkout screen shows before the customer opens the payment page. Razorpay's `callback_url` points at the
 website, so after paying the app polls `GET /api/payments/{ref}` instead of waiting for a redirect.
+
+## Push notifications
+
+`expo-notifications` (config plugin in `app.json`: icon `assets/notification-icon.png`, default channel
+`orders`). Android channels: `orders` (high importance) and `chat`. The app never asks on first launch: it
+offers notifications on the order screen after an order is placed and in Account ("Get told when your
+prints are ready"); the system prompt appears only after the customer taps "Turn on notifications".
+
+Setup before push works:
+
+1. Link the project to EAS once: `npx eas-cli@latest init`. This writes `expo.extra.eas.projectId` to
+   `app.json`; `getExpoPushTokenAsync` needs it (`src/lib/push.ts`, `easProjectId()`). Commit the change.
+2. Android: FCM credentials. Add the Firebase `google-services.json` (`expo.android.googleServicesFile`)
+   and upload the FCM V1 service-account key with `npx eas-cli@latest credentials -p android`.
+   iOS: let EAS create the APNs key on the first `eas build -p ios`.
+3. Build a development or store build and test on a real phone (Expo Go on Android has no remote push).
+
+Server contract (bearer session):
+
+- `POST /api/customer/push-token` `{ token, platform: 'ios' | 'android' }` after the customer allows
+  notifications, after sign-in when already allowed, when the Expo token changes, and once a week.
+- `DELETE /api/customer/push-token` `{ token }` on sign-out, before the session is ended.
+- Notification `data`: `{ url, kind, orderId?, conversationId? }`. Send order updates on channel `orders`
+  with `kind: 'order…'` and `orderId`; tapping opens `/orders/<orderId>`. Chat messages go on channel `chat`
+  with `kind: 'chat…'` and `conversationId`; tapping opens `<web>/chat/<conversationId>` in the in-app browser.
+  `url` is followed only when it is `funprinting://…`, an in-app route (`/`, `/orders`, `/orders/<id>`,
+  `/s/<code>`, `/account`) or `https://` on one of the app's web hosts (`src/lib/notificationLinks.ts`).
+- In the foreground notifications show as banners; an order notification reloads that order's screen if open.
+
+## Maps
+
+`@maplibre/maplibre-react-native` (as in CampusFleet) with OpenFreeMap tiles, `liberty` in light mode and
+`dark` in dark mode (`src/lib/geo.ts` `MAP_STYLE`); no Google Maps and no API keys. Attribution
+(OpenFreeMap, OpenMapTiles, OpenStreetMap) is shown on every map. When the native map is missing (Expo Go),
+crashes or cannot load its style, the screens fall back: the home list, the shop's Directions button, and the
+typed delivery address. Directions open the phone's maps app (`geo:` on Android, `maps.apple.com` on iOS).
+Checkout address search: `GET /api/geo/geocode?q=` (on submit only) and `GET /api/geo/reverse-geocode?lat&lng`
+for a pin placed on the map; the pin is sent as `delivery.location`.
 
 ## Deep links: values the website needs
 
@@ -94,4 +132,6 @@ A different domain needs both `app.json` (`intentFilters` hosts, `associatedDoma
 | `src/lib/catalog.ts`, `checkout.ts` | Shop products, selection rules, checkout body builder |
 | `src/lib/cropMath.ts`, `photoContract.ts` | Port of the web's crop maths and photo-sheet contract |
 | `src/lib/uploads.ts`, `data.ts` | Uploads and typed API calls |
+| `src/lib/push.ts`, `pushRegistration.ts`, `notificationLinks.ts`, `notificationRouting.ts` | Push permission, token registration, notification tap routing |
+| `src/lib/geo.ts`, `src/components/maps/` | Map helpers (markers, bounds, directions, geocoding) and MapLibre components |
 | `test/` | Node unit tests for the pure modules |
