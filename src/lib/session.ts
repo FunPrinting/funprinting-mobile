@@ -250,8 +250,20 @@ export async function apiRaw(path: string, init: { timeoutMs?: number; fetchImpl
   return res;
 }
 
+const beforeSignOut = new Set<() => Promise<void>>();
+/** Work that needs the API during sign-out (e.g. removing the push token); runs before the device is revoked. */
+export function onBeforeSignOut(fn: () => Promise<void>) {
+  beforeSignOut.add(fn);
+  return () => beforeSignOut.delete(fn);
+}
+
 export async function signOut() {
   if (!tokens) return;
+  // Bounded so a slow network can't hold up sign-out
+  await Promise.race([
+    Promise.allSettled([...beforeSignOut].map((fn) => fn())),
+    new Promise((resolve) => setTimeout(resolve, 6000)),
+  ]);
   try {
     // Revoke this device so its tokens can't be used again
     await api('/api/partner/devices', { method: 'DELETE', body: { deviceId: tokens.deviceId }, timeoutMs: 5000 });

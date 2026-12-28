@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -26,6 +26,7 @@ import {
   type ChatMsg,
   type PartnerConversation,
 } from '@/lib/chat';
+import { setOpenConversation } from '@/lib/push';
 import { radius, space, TOUCH, type, useTheme } from '@/theme';
 
 type TabMode = 'inbox' | 'broadcast';
@@ -55,6 +56,30 @@ export default function MessagesScreen() {
   const [sending, setSending] = useState(false);
   const [actionBusy, setActionBusy] = useState(false);
   const scrollRef = useRef<ScrollView | null>(null);
+
+  // Opened from a chat notification: /messages?conversationId=…
+  const { conversationId: linkedId } = useLocalSearchParams<{ conversationId?: string }>();
+  const link = typeof linkedId === 'string' && linkedId ? linkedId : undefined;
+  const [seenLink, setSeenLink] = useState<string>();
+  if (link !== seenLink) {
+    setSeenLink(link);
+    if (link) {
+      setTab('inbox');
+      setLoadingThread(true);
+      setSelectedId(link);
+    }
+  }
+  useEffect(() => {
+    // Consumed, so a second tap on the same notification opens it again
+    if (link) router.setParams({ conversationId: undefined });
+  }, [link]);
+  // While a conversation is on screen its chat pushes are not shown as banners
+  useFocusEffect(
+    useCallback(() => {
+      setOpenConversation(tab === 'inbox' ? selectedId : null);
+      return () => setOpenConversation(null);
+    }, [selectedId, tab])
+  );
 
   // ── Broadcast State ─────────────────────────────────────────────────
   const [points, setPoints] = useState<{ name: string }[]>([]);

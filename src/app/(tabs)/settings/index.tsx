@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import { requestNotificationPermission } from '../../../../modules/printer-discovery';
 import PrinterSetup from '@/components/PrinterSetup';
+import { PushSettingsSection } from '@/components/PushSettings';
 import { Button, Card, PickerRow, Row, Screen, Section, SwitchRow } from '@/components/ui';
 import { getActiveWebUrl } from '@/lib/config';
 import { connectionStore, sendRemoteControl } from '@/lib/connection';
@@ -163,6 +164,8 @@ export default function SettingsScreen() {
           </Card>
         </Section>
       ) : null}
+      <PushSettingsSection />
+
       {settings.mode === 'station' ? <PrinterSetup /> : null}
 
       <Section title="Desktop app" footer="Pauses or resumes printing on your shop's computer.">

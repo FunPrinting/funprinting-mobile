@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { JobCard } from '@/components/JobCard';
 import { JobTools } from '@/components/JobTools';
+import { PushPrompt } from '@/components/PushSettings';
 import { Banner, Body, Button, Card, EmptyState, Pill, Screen, Section } from '@/components/ui';
 import { connectionStore } from '@/lib/connection';
 import { groupJobs, needsShopAction, type Job } from '@/lib/jobLogic';
@@ -124,6 +125,7 @@ export default function JobsScreen() {
       {station.lastError && station.cooldownUntil ? (
         <Banner tone="danger" title="The last print failed" message={`${station.lastError}. The order went back to your queue; the next one starts in 2 minutes.`} />
       ) : null}
+      <PushPrompt />
       {station.pendingReports ? <Banner tone="info" title={`${station.pendingReports} finished job(s) will be reported when you are back online`} /> : null}
       {settings.mode === 'station' && !settings.printers.some((p) => p.enabled) ? (
         <Banner tone="info" title="No printer switched on" message="This phone is a print station but has no printer switched on yet." action={<Button variant="plain" title="Choose a printer" onPress={() => router.navigate('/settings')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />} />

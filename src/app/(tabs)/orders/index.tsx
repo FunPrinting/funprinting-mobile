@@ -1,4 +1,4 @@
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, Text, View } from 'react-native';
 import { Banner, Button, Card, EmptyState, Pill, Screen } from '@/components/ui';
@@ -72,6 +72,8 @@ export default function OrdersScreen() {
   const [handover, setHandover] = useState<Order | null>(null);
   const [codeError, setCodeError] = useState<string>();
   const [codeBusy, setCodeBusy] = useState(false);
+  // Opened from an order notification: /orders?orderId=… shows that order first, whatever the filter
+  const { orderId: focusId } = useLocalSearchParams<{ orderId?: string }>();
 
   const load = useCallback(async () => {
     try {
@@ -98,10 +100,11 @@ export default function OrdersScreen() {
     [orders]
   );
 
-  const visible = useMemo(
-    () => orders.filter((o) => (filter === 'all' ? true : filter === 'done' ? DONE.has(o.status) : !DONE.has(o.status) && o.status !== 'pending_payment')),
-    [orders, filter]
-  );
+  const visible = useMemo(() => {
+    const list = orders.filter((o) => (filter === 'all' ? true : filter === 'done' ? DONE.has(o.status) : !DONE.has(o.status) && o.status !== 'pending_payment'));
+    const focused = focusId ? orders.find((o) => o.orderId === focusId) : undefined;
+    return focused ? [focused, ...list.filter((o) => o !== focused)] : list;
+  }, [orders, filter, focusId]);
 
   const handleCodAction = async (order: Order, action: 'approve' | 'decline' | 'no_show') => {
     const res = await codOrderAction(order.orderId, action).catch(() => null);
@@ -287,7 +290,7 @@ export default function OrdersScreen() {
         const shopName = o.shopName || o.job?.shopName;
         const trouble = o.job && needsShopAction(o.job) ? troubleText(o.job) : null;
         return (
-          <Card key={o.orderId} tone={trouble ? 'danger' : undefined}>
+          <Card key={o.orderId} tone={trouble ? 'danger' : o.orderId === focusId ? 'primary' : undefined}>
             <Pressable
               onPress={() => chooseStatus(o)}
               disabled={!next.length && !book && !canNoShow}
