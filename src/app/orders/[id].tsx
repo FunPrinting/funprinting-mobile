@@ -1,12 +1,14 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from 'react-native';
 import { ErrorBanner, SignInGate } from '@/components/controls';
+import { PushOffer } from '@/components/PushPrompt';
 import { Banner, Body, Button, Card, Icon, Pill, Row, Screen, Section } from '@/components/ui';
 import { openChat } from '@/lib/chat';
 import { formatRupees } from '@/lib/checkout';
 import { confirmPickup, getOrder, payOrder, type Order } from '@/lib/data';
 import { apiError, errorMessage } from '@/lib/errors';
+import { orderUpdates } from '@/lib/notificationRouting';
 import { canConfirmPickup, needsPayment, orderTitle, STATUS_LABEL, statusTone, timeline } from '@/lib/orderStatus';
 import { sessionStore } from '@/lib/session';
 import { useStore } from '@/lib/store';
@@ -54,6 +56,19 @@ export default function OrderScreen() {
       load();
     }, [load])
   );
+
+  // A push notification about this order (while the screen is open) reloads it
+  const orderNo = order?.orderId;
+  const orderDbId = order?._id;
+  useEffect(() => {
+    const unsubscribe = orderUpdates.subscribe(() => {
+      const u = orderUpdates.get().orderId;
+      if (u && (u === id || u === orderNo || u === orderDbId)) load();
+    });
+    return () => {
+      unsubscribe();
+    };
+  }, [id, orderNo, orderDbId, load]);
 
   if (session.status !== 'signed-in') {
     return (
@@ -123,6 +138,7 @@ export default function OrderScreen() {
     <Screen refreshing={refreshing} onRefresh={load}>
       <Stack.Screen options={{ title: `#${order.orderId}` }} />
       {placed ? <Banner tone="success" title="Order placed" message={order.paymentMethod === 'cod' ? 'The shop confirms cash orders before printing. You pay at pickup.' : undefined} /> : null}
+      {placed ? <PushOffer /> : null}
       <Card>
         <Text style={[type.headline, { color: colors.text }]} numberOfLines={2}>
           {orderTitle(order)}

@@ -97,7 +97,8 @@ export default function PaymentScreen() {
 
   const viewOrder = () => {
     router.dismissTo('/');
-    if (orderId) router.push({ pathname: '/orders/[id]', params: { id: orderId } });
+    // placed=1: the order screen offers order notifications after the first paid order
+    if (orderId) router.push({ pathname: '/orders/[id]', params: payment?.status === 'paid' ? { id: orderId, placed: '1' } : { id: orderId } });
   };
 
   if (payment?.status === 'paid') {

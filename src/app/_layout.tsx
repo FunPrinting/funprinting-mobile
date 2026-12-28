@@ -3,16 +3,25 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useNotificationRouting } from '@/lib/notificationRouting';
+import { startPushSync } from '@/lib/push';
 import { restore, sessionStore } from '@/lib/session';
 import { useStore } from '@/lib/store';
 import { useTheme } from '@/theme';
 
 let restored = false;
 
+/** Opens the screen of a tapped notification; rendered once the Stack exists. */
+function NotificationRouter() {
+  useNotificationRouting();
+  return null;
+}
+
 /**
  * One native stack for the whole app; the system back button and gesture pop screens.
  * Links https://funprintingstore.vercel.app/s/<code> and /orders/<id> open s/[code] and
  * orders/[id] directly (App Links / Universal Links, configured in app.json).
+ * Tapped push notifications open their order (or the web chat), see src/lib/notificationRouting.ts.
  */
 export default function RootLayout() {
   const { colors } = useTheme();
@@ -23,6 +32,8 @@ export default function RootLayout() {
     restored = true;
     restore().catch(() => sessionStore.set({ status: 'signed-out' }));
   }, []);
+  // Push token kept current for the signed-in customer (never asks for permission here)
+  useEffect(() => startPushSync(), []);
 
   if (session.status === 'loading') return <View style={{ flex: 1, backgroundColor: colors.background }} />;
 
@@ -51,6 +62,7 @@ export default function RootLayout() {
         <Stack.Screen name="account" options={{ title: 'Account' }} />
         <Stack.Screen name="callback" options={{ headerShown: false, animation: 'none' }} />
       </Stack>
+      <NotificationRouter />
     </GestureHandlerRootView>
   );
 }
