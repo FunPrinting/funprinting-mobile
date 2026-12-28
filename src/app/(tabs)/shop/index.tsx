@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { Banner, Body, Button, Card, Field, Icon, PickerRow, Row, Screen, Section, Stat, SwitchRow } from '@/components/ui';
-import { OsmMapModal } from '@/components/OsmMapModal';
+import { MapPickerModal } from '@/components/MapPickerModal';
 import { ShopQrSection } from '@/components/ShopQrSection';
 import { api } from '@/lib/session';
 import { space, type, useTheme } from '@/theme';
@@ -955,7 +955,7 @@ export default function ShopScreen() {
         </>
       ) : null}
 
-      <OsmMapModal
+      <MapPickerModal
         visible={mapTarget !== null}
         title={
           mapTarget?.kind === 'point'
