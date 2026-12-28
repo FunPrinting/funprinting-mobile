@@ -2,6 +2,7 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Image, StyleSheet, Text, View } from 'react-native';
+import { PushSettingsRow } from '@/components/PushPrompt';
 import { Banner, Body, Button, Card, Row, Screen, Section } from '@/components/ui';
 import { getActiveWebUrl } from '@/lib/config';
 import { refreshMe, sessionStore, signIn, signOut } from '@/lib/session';
@@ -59,6 +60,9 @@ export default function Account() {
             <Card style={{ paddingVertical: space.xs }}>
               <Row first title="My orders" icon={{ ios: 'list.bullet.rectangle', android: 'receipt_long' }} onPress={() => router.push('/orders')} />
             </Card>
+          </Section>
+          <Section title="Notifications">
+            <PushSettingsRow />
           </Section>
           <Button title="Sign out" variant="destructive" loading={busy} onPress={onSignOut} />
         </>

@@ -4,6 +4,7 @@
  */
 import type { CatalogProduct, PublicShop } from './catalog';
 import type { CheckoutBody } from './checkout';
+import { geocodePath, parseGeocode, parseReverseGeocode, reverseGeocodePath, type GeoResult, type LatLng } from './geo';
 import type { PhotoSheetRequest, PhotoSheetResponse } from './photoContract';
 import { api, publicGet } from './session';
 
@@ -34,6 +35,20 @@ export type NearbyResponse = { success: boolean; error?: string; hasLocation?: b
 export function getNearby(coords?: { lat: number; lng: number }) {
   const q = coords ? `?lat=${coords.lat}&lng=${coords.lng}&limit=30` : '?limit=30';
   return publicGet<NearbyResponse>(`/api/partners/nearby${q}`);
+}
+
+// --- Address search (geocoding through the website) ------------------------
+
+/** GET /api/geo/geocode?q= (signed in; checkout only). Throws on network or server errors. */
+export async function searchAddress(q: string): Promise<GeoResult[]> {
+  const path = geocodePath(q);
+  if (!path) return [];
+  return parseGeocode(await api(path, { timeoutMs: 15_000 }));
+}
+
+/** GET /api/geo/reverse-geocode?lat&lng → the address at a map pin, or null. */
+export async function addressAt(at: LatLng): Promise<GeoResult | null> {
+  return parseReverseGeocode(await api(reverseGeocodePath(at), { timeoutMs: 15_000 }));
 }
 
 // --- Delivery, slots, COD -------------------------------------------------

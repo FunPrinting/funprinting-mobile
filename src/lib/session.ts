@@ -100,8 +100,19 @@ export async function signIn(): Promise<SignInResult> {
   }
 }
 
+const beforeSignOut = new Set<() => Promise<void>>();
+
+/** Runs while the session is still valid at sign-out (e.g. removing this phone's push token). */
+export function onBeforeSignOut(fn: () => Promise<void>) {
+  beforeSignOut.add(fn);
+  return () => {
+    beforeSignOut.delete(fn);
+  };
+}
+
 export async function signOut() {
   if (!tokens.current()) return;
+  await Promise.allSettled([...beforeSignOut].map((fn) => fn()));
   try {
     await api('/api/customer/device-auth/logout', { method: 'POST', timeoutMs: 5000 });
   } catch {

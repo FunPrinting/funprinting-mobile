@@ -4,12 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Chip, ChipGroup, ErrorBanner, SignInGate } from '@/components/controls';
+import { AddressPinPicker } from '@/components/maps/AddressPinPicker';
 import { Banner, Body, Button, Card, EmptyState, Field, Row, Screen, Section } from '@/components/ui';
 import { BINDING_LABEL, selectionMode } from '@/lib/catalog';
 import { buildCheckoutBody, CheckoutInputError, formatPaise, formatRupees, parcelWeightKg, type DeliveryChoice, type OrderFile, type PickupChoice, type Slot } from '@/lib/checkout';
 import { checkout, getCodEligibility, getDeliveryOptions, getNearby, getSlots, type CodEligibility, type DayAvailability, type DeliveryOptions, type DeliveryPoint } from '@/lib/data';
 import { checkoutKeyFor, clearOrder, draftStore } from '@/lib/draft';
 import { apiError, errorMessage } from '@/lib/errors';
+import { pointToLatLng, type GeoResult, type LatLng } from '@/lib/geo';
 import { sessionStore } from '@/lib/session';
 import { createStore, useStore } from '@/lib/store';
 import { space, type, useTheme } from '@/theme';
@@ -24,6 +26,8 @@ type Form = {
   pay: 'online' | 'cod';
   address: { recipientName: string; recipientPhone: string; address: string; flatBuilding: string; landmark: string; city: string; state: string; pinCode: string };
   speed?: DeliveryChoice['speed'];
+  /** Optional map pin for home delivery (sent as delivery.location). */
+  pin?: LatLng;
 };
 
 /** Survives going back to change files. */
@@ -65,6 +69,15 @@ export default function CheckoutScreen() {
     draftStore.set({ checkout: undefined });
   };
   const setAddress = (patch: Partial<Form['address']>) => set({ address: { ...formStore.get().address, ...patch } });
+  const fillAddress = (r: GeoResult) =>
+    setAddress({
+      address: r.address.street || r.label,
+      ...(r.address.city ? { city: r.address.city } : {}),
+      ...(r.address.state ? { state: r.address.state } : {}),
+      ...(/^[1-9]\d{5}$/.test(r.address.zipCode) ? { pinCode: r.address.zipCode } : {}),
+    });
+  // The delivery pin (if set) is where the parcel goes; otherwise the phone's position
+  const deliveryAt = form.pin ?? coords;
 
   // Name from the account, once
   useEffect(() => {
@@ -131,7 +144,7 @@ export default function CheckoutScreen() {
   useEffect(() => {
     if (!shop || form.way !== 'delivery' || !/^[1-9]\d{5}$/.test(pin)) return;
     let live = true;
-    getDeliveryOptions({ partnerId: shop.partnerId, pinCode: pin, weightKg: parcelWeightKg(files), lat: coords?.lat, lng: coords?.lng })
+    getDeliveryOptions({ partnerId: shop.partnerId, pinCode: pin, weightKg: parcelWeightKg(files), lat: deliveryAt?.lat, lng: deliveryAt?.lng })
       .then((r) => {
         if (!live) return;
         if (!r.ok) throw new Error(apiError(r, 'Could not check delivery'));
@@ -145,7 +158,7 @@ export default function CheckoutScreen() {
     return () => {
       live = false;
     };
-  }, [shop, form.way, pin, coords, files]);
+  }, [shop, form.way, pin, deliveryAt, files]);
 
   if (!shop) {
     return (
@@ -180,7 +193,7 @@ export default function CheckoutScreen() {
         setError(options ? 'This shop does not deliver to this pincode. Choose pickup instead.' : 'Enter your pincode to check delivery.');
         return;
       }
-      delivery = { type: 'delivery', partnerId: shop.partnerId, shopId: shop.id, speed: form.speed, ...form.address, location: coords };
+      delivery = { type: 'delivery', partnerId: shop.partnerId, shopId: shop.id, speed: form.speed, ...form.address, location: deliveryAt };
     } else {
       delivery = { type: 'pickup', partnerId: shop.partnerId, shopId: shop.id, pickupPoint: form.way === 'point' ? form.point : undefined, slot: form.slot };
     }
@@ -275,6 +288,7 @@ export default function CheckoutScreen() {
               </View>
             ) : (
               <View style={{ gap: space.md }}>
+                <AddressPinPicker value={form.pin} near={coords ?? pointToLatLng(shop.location) ?? undefined} onChange={(p) => set({ pin: p })} onAddress={fillAddress} />
                 <Field label="Recipient name" value={form.address.recipientName} onChangeText={(t) => setAddress({ recipientName: t })} autoComplete="name" />
                 <Field label="Recipient phone" value={form.address.recipientPhone} onChangeText={(t) => setAddress({ recipientPhone: t })} keyboardType="phone-pad" />
                 <Field label="Address" value={form.address.address} onChangeText={(t) => setAddress({ address: t })} autoComplete="street-address" />
