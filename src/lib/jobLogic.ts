@@ -30,6 +30,14 @@ export type Job = {
   claimedBy?: string;
   leaseUntil?: string;
   lastError?: string;
+  /** Why the server wants the shop to look at this job (e.g. failed several times). */
+  needsAttention?: string | boolean | null;
+  failureCount?: number;
+  /** Goes up each time the shop prints a printed job again. */
+  reprintCount?: number;
+  printedAt?: string;
+  shopId?: string;
+  shopName?: string;
   createdAt?: string;
   customerInfo?: {
     name?: string;
@@ -128,6 +136,69 @@ export function groupJobs(jobs: Job[], myDeviceId?: string): JobGroups {
   return g;
 }
 
+// ── Shop tools for a job (server: FunPrinting-Web src/lib/jobs/service.ts retryJob etc.) ──
+
+/** The job fields the tools depend on, from /api/partner/v1/jobs or an order's `job`. */
+export type ToolJob = Pick<Job, 'needsAttention' | 'printedAt' | 'leaseUntil' | 'lastError' | 'failureCount'> & { status?: Job['status'] | (string & {}) };
+/** The order the job belongs to, when known (Orders tab). */
+export type ToolOrder = { status?: string; paymentStatus?: string };
+export type JobTools = { retry: boolean; cancel: boolean; dismiss: boolean; reprint: boolean };
+
+const CLOSED_ORDER = new Set(['cancelled', 'refunded']);
+const CLOSED_PAYMENT = new Set(['refunded', 'failed']);
+
+/** Failed, or flagged by the server for the shop to look at. */
+export function needsShopAction(job: ToolJob): boolean {
+  return job.status === 'failed' || Boolean(job.needsAttention);
+}
+
+/**
+ * Which buttons to show:
+ * - Retry / Cancel & refund: a failed or flagged job that is not printed yet.
+ *   Retry is hidden while a device still holds a live lease (the server refuses it).
+ * - Mark handled: a flagged job.
+ * - Print again: a printed job of an order that is still paid.
+ */
+export function jobTools(job: ToolJob, order?: ToolOrder, now = Date.now()): JobTools {
+  const closed = job.status === 'cancelled' || CLOSED_ORDER.has(order?.status ?? '') || CLOSED_PAYMENT.has(order?.paymentStatus ?? '');
+  const printed = job.status === 'printed' || Boolean(job.printedAt);
+  const troubled = needsShopAction(job) && !printed && !closed && job.status !== 'pending_acceptance';
+  const leaseLive = (job.status === 'claimed' || job.status === 'printing') && Boolean(job.leaseUntil && Date.parse(job.leaseUntil) > now);
+  return {
+    retry: troubled && !leaseLive,
+    cancel: troubled,
+    dismiss: Boolean(job.needsAttention) && job.status !== 'cancelled',
+    reprint: job.status === 'printed' && !closed,
+  };
+}
+
+/** "Failed 3 times: Printer offline" for the job card, or null. */
+export function troubleText(job: ToolJob): string | null {
+  const parts: string[] = [];
+  const count = Number(job.failureCount || 0);
+  if (count > 0) parts.push(`Failed ${count} ${count === 1 ? 'time' : 'times'}`);
+  if (typeof job.needsAttention === 'string' && job.needsAttention && job.needsAttention !== job.lastError) parts.push(job.needsAttention);
+  if (job.lastError) parts.push(job.lastError);
+  if (!parts.length) return job.needsAttention ? 'Needs your attention' : null;
+  return parts.length > 1 && count > 0 ? `${parts[0]}: ${parts.slice(1).join(' · ')}` : parts.join(' · ');
+}
+
+/** Cancel needs a reason of 3-200 characters (server rule). */
+export function validCancelReason(reason: string): boolean {
+  const n = reason.trim().length;
+  return n >= 3 && n <= 200;
+}
+
+/**
+ * Files of a half-printed saved job that need not be printed again when the station
+ * resumes it. A job the shop sent to print again (reprintCount went up) starts from
+ * the first file.
+ */
+export function filesAlreadyDone(saved: { job: Pick<Job, 'reprintCount'>; done: number[] }, server?: Pick<Job, 'reprintCount'>): number[] {
+  if (!server) return saved.done;
+  return (server.reprintCount ?? 0) === (saved.job.reprintCount ?? 0) ? saved.done : [];
+}
+
 // ── Orders ──────────────────────────────────────────────────────────────
 
 /** How an order reaches the customer (server: src/lib/partnerOrderTransitions.ts). */
@@ -156,6 +227,15 @@ export function nextStatuses(order: OrderLike): string[] {
   if (rank < RANK.printed) return ['printing', 'printed'].filter((s) => RANK[s] > rank);
   const steps: Record<Fulfilment, string[]> = { pickup: ['ready_for_pickup', 'completed'], shop: ['dispatched', 'delivered'], courier: [] };
   return steps[fulfilmentOf(order)].filter((s) => RANK[s] > rank).slice(0, 1);
+}
+
+/**
+ * Completing an unpaid COD order means the shop took the cash: that goes through the
+ * COD endpoint (mark_collected), never the customer. Same rule as the server's
+ * needsCashConfirmation.
+ */
+export function needsCashCollection(order: OrderLike, target: string): boolean {
+  return order.paymentMethod === 'cod' && order.paymentStatus !== 'completed' && target === 'completed';
 }
 
 /** A printed courier order that still needs its pickup booked. */

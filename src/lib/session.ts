@@ -236,6 +236,20 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   return result;
 }
 
+/** Authenticated GET that returns the raw response (e.g. a PDF); refreshes once on 401. Network errors throw. */
+export async function apiRaw(path: string, init: { timeoutMs?: number; fetchImpl?: typeof fetch } = {}): Promise<Response> {
+  const send = (token: string) =>
+    fetchWeb(path, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}`, 'X-App-Platform': 'mobile', 'X-App-Version': Constants.expoConfig?.version ?? '0.0.0' },
+      timeoutMs: init.timeoutMs ?? TIMEOUT_MS,
+      fetchImpl: init.fetchImpl,
+    });
+  let res = await send(await getAccessToken());
+  if (res.status === 401 && tokens) res = await send(await refresh());
+  return res;
+}
+
 export async function signOut() {
   if (!tokens) return;
   try {

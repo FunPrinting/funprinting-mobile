@@ -13,7 +13,7 @@
 import { Alert, AppState, Platform } from 'react-native';
 import { startStationService } from '../../modules/printer-discovery';
 import { reportError } from './errors';
-import { cannotPrintJob, nextJob, type Job } from './jobLogic';
+import { cannotPrintJob, filesAlreadyDone, nextJob, type Job } from './jobLogic';
 import { jobsStore, syncJobs } from './jobs';
 import { refindPrinter } from './findPrinters';
 import { clearDownloads, downloadJobFile, printFile, printOrderSummary } from './printers';
@@ -289,10 +289,22 @@ async function reconcile(): Promise<boolean> {
   const cur = saved.current;
   if (!cur) return false;
   const sj = jobsStore.get().jobs.find((j) => j.jobId === cur.job.jobId);
-  if (sj && (sj.status === 'claimed' || sj.status === 'printing') && sj.claimedBy === deviceId()) return true;
+  // Sent to print again by the shop: start from the first file, not where the old run stopped
+  const resume = (server: Job) => {
+    cur.done = filesAlreadyDone(cur, server);
+    cur.job = { ...cur.job, ...server };
+    persist();
+  };
+  if (sj && (sj.status === 'claimed' || sj.status === 'printing') && sj.claimedBy === deviceId()) {
+    resume(sj);
+    return true;
+  }
   if (sj && (sj.status === 'queued' || (sj.status === 'failed' && !sj.claimedBy))) {
-    const res = await api(jobPath(sj.jobId), { method: 'POST', body: { action: 'claim' } });
-    if (res.ok) return true;
+    const res = await api<{ job?: Job }>(jobPath(sj.jobId), { method: 'POST', body: { action: 'claim' } });
+    if (res.ok) {
+      resume(res.data.job ?? sj);
+      return true;
+    }
   }
   saved.current = null;
   persist();
