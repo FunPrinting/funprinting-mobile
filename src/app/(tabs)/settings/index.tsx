@@ -1,11 +1,14 @@
+import { useFocusEffect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import { requestNotificationPermission } from '../../../../modules/printer-discovery';
 import PrinterSetup from '@/components/PrinterSetup';
-import { Button, Card, Row, Screen, Section, SwitchRow } from '@/components/ui';
+import { Button, Card, PickerRow, Row, Screen, Section, SwitchRow } from '@/components/ui';
 import { getActiveWebUrl } from '@/lib/config';
 import { connectionStore, sendRemoteControl } from '@/lib/connection';
+import { activeShops, shouldAskShop, type Shop } from '@/lib/partnerApi';
+import { partnerApi, savedDeviceShop, setDeviceShop } from '@/lib/partnerClient';
 import { releaseCurrent, stationStore } from '@/lib/printStation';
 import { signOut } from '@/lib/session';
 import { settingsStore, updateSettings } from '@/lib/settings';
@@ -19,6 +22,34 @@ export default function SettingsScreen() {
   const { connected } = useStore(connectionStore);
   const [update, setUpdate] = useState<string>();
   const [updating, setUpdating] = useState(false);
+  const [shops, setShops] = useState<Shop[]>([]);
+  const [shopId, setShopId] = useState<string | null>(() => savedDeviceShop());
+
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      partnerApi.listShops().then((r) => {
+        if (live && r.ok) setShops(activeShops(r.shops));
+      });
+      partnerApi.currentDeviceShop().then((id) => {
+        if (live && id !== undefined) setShopId(id);
+      });
+      return () => {
+        live = false;
+      };
+    }, [])
+  );
+
+  const chooseShop = async (id: string) => {
+    const next = id || null;
+    const before = shopId;
+    setShopId(next);
+    const r = await setDeviceShop(next);
+    if (!r.ok) {
+      setShopId(before);
+      Alert.alert('Could not save the shop', r.error);
+    }
+  };
 
   const setStation = (on: boolean) => {
     if (!on && station.current) {
@@ -110,6 +141,28 @@ export default function SettingsScreen() {
         </Card>
       </Section>
 
+      {shops.length ? (
+        <Section
+          title="Shop"
+          footer={
+            shouldAskShop(shops, shopId)
+              ? 'You have more than one shop. Choose the one this phone is at, so it gets that shop\'s orders.'
+              : 'The shop this phone is in.'
+          }
+        >
+          <Card>
+            <PickerRow
+              label="This phone is at"
+              value={shopId && shops.some((s) => s._id === shopId) ? shopId : ''}
+              options={[
+                ...shops.map((s) => ({ val: s._id, label: s.name, subtitle: s.code })),
+                { val: '', label: 'Not chosen' },
+              ]}
+              onChange={chooseShop}
+            />
+          </Card>
+        </Section>
+      ) : null}
       {settings.mode === 'station' ? <PrinterSetup /> : null}
 
       <Section title="Desktop app" footer="Pauses or resumes printing on your shop's computer.">
