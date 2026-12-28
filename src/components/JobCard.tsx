@@ -1,5 +1,5 @@
 import { Text, View } from 'react-native';
-import { fileSummary, minutesLeft, type Job } from '@/lib/jobLogic';
+import { fileSummary, minutesLeft, troubleText, type Job } from '@/lib/jobLogic';
 import { space, type, useTheme, type Tone } from '@/theme';
 import { Card, Pill } from './ui';
 
@@ -17,6 +17,7 @@ export function JobCard({ job, tone, badge, note, children }: { job: Job; tone: 
   const first = job.files?.[0];
   const more = (job.files?.length ?? 0) - 1;
   const deadline = job.status === 'pending_acceptance' ? minutesLeft(job.acceptBy) : null;
+  const trouble = troubleText(job);
   const label = `Order ${job.deliveryNumber || job.orderId}, ${badge}`;
   return (
     <Card tone={tone}>
@@ -26,6 +27,7 @@ export function JobCard({ job, tone, badge, note, children }: { job: Job; tone: 
           <Pill label={badge} tone={tone} />
           <Text style={[type.footnote, { color: colors.textTertiary }]}>
             {job.deliveryType === 'delivery' ? 'Delivery' : 'Pickup'} · {timeAgo(job.createdAt)}
+            {job.shopName ? ` · ${job.shopName}` : ''}
           </Text>
         </View>
         {first ? (
@@ -42,7 +44,7 @@ export function JobCard({ job, tone, badge, note, children }: { job: Job; tone: 
             {deadline > 0 ? `Accept within ${deadline} min, or the customer is offered a refund.` : 'The customer has been offered a refund. You can still accept.'}
           </Text>
         ) : null}
-        {job.lastError ? <Text style={[type.footnote, { color: colors.danger }]}>{job.lastError}</Text> : null}
+        {trouble ? <Text style={[type.footnote, { color: colors.danger }]}>{trouble}</Text> : null}
         {note ? <Text style={[type.footnote, { color: colors.textTertiary }]}>{note}</Text> : null}
       </View>
       {children}

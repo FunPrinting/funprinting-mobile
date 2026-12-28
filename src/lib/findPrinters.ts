@@ -5,6 +5,8 @@
  */
 import { isAvailable, scan } from '../../modules/printer-discovery';
 import { mergeFound, relocate, type FoundPrinter } from './discovery';
+import { printerUrls } from './ipp';
+import { securityOf } from './printerTrust';
 import type { IppPrinter } from './printerModel';
 import { savePrinter } from './settings';
 
@@ -22,8 +24,12 @@ export async function findPrinters(timeoutMs = 4000): Promise<FoundPrinter[]> {
 export async function refindPrinter(saved: IppPrinter): Promise<IppPrinter | null> {
   if (!isAvailable) return null;
   const hit = relocate(saved, await findPrinters(3000));
-  if (!hit?.address || hit.address === saved.address) return null;
-  const next: IppPrinter = { ...saved, address: hit.address };
+  if (!hit?.address) return null;
+  // Same scheme as before: an encrypted printer stays encrypted; a plain one is not switched to
+  // IPPS here (its TLS may not work with this phone; Add it again to re-check)
+  const address = printerUrls(hit.address, { secure: securityOf(saved) === 'encrypted' }).ipp;
+  if (address === saved.address) return null;
+  const next: IppPrinter = { ...saved, address };
   savePrinter(next);
   return next;
 }

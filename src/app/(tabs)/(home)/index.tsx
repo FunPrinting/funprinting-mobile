@@ -2,9 +2,11 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { JobCard } from '@/components/JobCard';
+import { JobTools } from '@/components/JobTools';
+import { PushPrompt } from '@/components/PushSettings';
 import { Banner, Body, Button, Card, EmptyState, Pill, Screen, Section } from '@/components/ui';
 import { connectionStore } from '@/lib/connection';
-import { groupJobs } from '@/lib/jobLogic';
+import { groupJobs, needsShopAction, type Job } from '@/lib/jobLogic';
 import { jobAction, jobsStore, syncJobs } from '@/lib/jobs';
 import { stationStore } from '@/lib/printStation';
 import { sessionStore } from '@/lib/session';
@@ -113,6 +115,7 @@ export default function JobsScreen() {
     ]);
   };
 
+  const tools = (j: Job) => <JobTools jobId={j.jobId} job={j} label={`#${j.deliveryNumber || j.orderId}`} paymentMethod={j.paymentMethod} />;
   const empty = loaded && !jobs.length;
 
   return (
@@ -122,6 +125,7 @@ export default function JobsScreen() {
       {station.lastError && station.cooldownUntil ? (
         <Banner tone="danger" title="The last print failed" message={`${station.lastError}. The order went back to your queue; the next one starts in 2 minutes.`} />
       ) : null}
+      <PushPrompt />
       {station.pendingReports ? <Banner tone="info" title={`${station.pendingReports} finished job(s) will be reported when you are back online`} /> : null}
       {settings.mode === 'station' && !settings.printers.some((p) => p.enabled) ? (
         <Banner tone="info" title="No printer switched on" message="This phone is a print station but has no printer switched on yet." action={<Button variant="plain" title="Choose a printer" onPress={() => router.navigate('/settings')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />} />
@@ -143,7 +147,9 @@ export default function JobsScreen() {
       {groups.mine.length ? (
         <Section title="Printing on this phone">
           {groups.mine.map((j) => (
-            <JobCard key={j.jobId} job={j} tone="primary" badge="Printing here" />
+            <JobCard key={j.jobId} job={j} tone="primary" badge="Printing here">
+              {tools(j)}
+            </JobCard>
           ))}
         </Section>
       ) : null}
@@ -151,7 +157,15 @@ export default function JobsScreen() {
       {groups.waiting.length ? (
         <Section title="Waiting to print" footer={settings.mode === 'companion' ? 'Your desktop app prints these. Switch this phone to a print station in Settings to print here.' : undefined}>
           {groups.waiting.map((j) => (
-            <JobCard key={j.jobId} job={j} tone={j.status === 'failed' ? 'danger' : 'neutral'} badge={j.status === 'failed' ? 'Retry' : 'Waiting'} note={settings.mode === 'station' ? station.skipped[j.jobId] : undefined} />
+            <JobCard
+              key={j.jobId}
+              job={j}
+              tone={needsShopAction(j) ? 'danger' : 'neutral'}
+              badge={j.status === 'failed' ? 'Failed' : j.needsAttention ? 'Needs attention' : 'Waiting'}
+              note={settings.mode === 'station' ? station.skipped[j.jobId] : undefined}
+            >
+              {tools(j)}
+            </JobCard>
           ))}
         </Section>
       ) : null}
@@ -159,7 +173,9 @@ export default function JobsScreen() {
       {groups.elsewhere.length ? (
         <Section title="On another device">
           {groups.elsewhere.map((j) => (
-            <JobCard key={j.jobId} job={j} tone="info" badge="Printing" />
+            <JobCard key={j.jobId} job={j} tone={j.needsAttention ? 'danger' : 'info'} badge={j.needsAttention ? 'Needs attention' : 'Printing'}>
+              {tools(j)}
+            </JobCard>
           ))}
         </Section>
       ) : null}

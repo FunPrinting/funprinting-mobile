@@ -19,8 +19,15 @@ export type PrinterProbeResult = {
   sides: string[];
   media: string[];
   uuid?: string;
+  /** The URL that answered: https:// when the printer speaks IPPS (tried first). */
   resolvedUrl: string;
   useTls: boolean;
+  /** 'encrypted' when the printer answered over IPPS (TLS 1.2+, certificate pinned). */
+  security: 'encrypted' | 'not-encrypted';
+  /** SHA-256 of the printer's certificate (hex), when encrypted. */
+  fingerprint?: string | null;
+  /** True when this probe saved the printer's certificate for the first time. */
+  newPin?: boolean;
 };
 
 export type PrintRasterOptions = {
@@ -44,6 +51,9 @@ export type PrintRasterResult = {
   jobId: number;
   statusCode?: number;
   message?: string;
+  /** The URL the job went to (https:// when encrypted). */
+  url?: string;
+  security?: 'encrypted' | 'not-encrypted';
 };
 
 export type JobStatusResult = {
@@ -61,6 +71,8 @@ type Native = {
   stopStationService?(): Promise<boolean>;
   isStationServiceRunning?(): Promise<boolean>;
   requestNotificationPermission?(): Promise<boolean>;
+  getPrinterPin?(host: string, port: number): Promise<string | null>;
+  forgetPrinterPin?(host: string, port: number): Promise<boolean>;
 };
 
 const native = requireOptionalNativeModule<Native>('PrinterDiscovery');
@@ -74,7 +86,11 @@ export async function scan(timeoutMs = 4000): Promise<FoundService[]> {
   return native.scan(timeoutMs);
 }
 
-/** Probes a printer using native IPP/IPPS client with local network self-signed certificate trust. */
+/**
+ * Asks a printer about itself with the native IPP client: IPPS first (certificate pinned on
+ * first use), plain IPP only if IPPS never worked for it. Rejects with code CERT_CHANGED when
+ * the printer's certificate is not the saved one, PRINTER_UNREACHABLE when it does not answer.
+ */
 export async function probePrinter(address: string): Promise<PrinterProbeResult | null> {
   if (!native || !native.probePrinter) return null;
   return native.probePrinter(address);
@@ -107,7 +123,8 @@ function base64ToUint8(base64: string): Uint8Array {
 }
 
 /**
- * Sends a raw IPP binary request via native client (supports local TLS self-signed certs and HTTP 426 upgrade).
+ * Sends a raw IPP binary request via the native client (pinned IPPS, one HTTP -> HTTPS upgrade
+ * on 426 or a failed connection, never resent once the body started).
  */
 export async function sendIpp(url: string, requestBytes: Uint8Array): Promise<{ status: number; bytes: Uint8Array } | null> {
   if (!native || !native.sendIpp) return null;
@@ -158,4 +175,19 @@ export async function isStationServiceRunning(): Promise<boolean> {
 export async function requestNotificationPermission(): Promise<boolean> {
   if (!native || !native.requestNotificationPermission) return false;
   return native.requestNotificationPermission();
+}
+
+/** The saved certificate fingerprint (SHA-256 hex) for a printer, or null when none is saved. */
+export async function getPrinterPin(host: string, port = 631): Promise<string | null> {
+  if (!native || !native.getPrinterPin) return null;
+  return native.getPrinterPin(host, port);
+}
+
+/**
+ * "Trust again": forgets the printer's saved certificate, so the next connection saves the
+ * new one (after the shop replaced or reset the printer).
+ */
+export async function forgetPrinterPin(host: string, port = 631): Promise<boolean> {
+  if (!native || !native.forgetPrinterPin) return false;
+  return native.forgetPrinterPin(host, port);
 }

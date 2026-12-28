@@ -21,10 +21,21 @@ export type IppPrinter = Base & {
   media: string[];
   /** Render resolution in dots per inch for direct host raster printing (default 300). */
   dpi?: 200 | 300 | 600;
-  /** Prints pages in LIFO stack order (Page N down to Page 1) for face-up inkjet output trays (default true). */
+  /**
+   * The shop's choice: print last page first (face-up trays). Unset: the default from
+   * src/lib/stackOrder.ts (what the printer reports, else its type: inkjet on, laser off, else on).
+   */
   reverseOrder?: boolean;
+  /** How the output stacks, when the printer reports it (PWG 5100.2 output-bin, PWG 5100.3 page-delivery). */
+  outputBinSupported?: string[];
+  outputBinDefault?: string;
+  pageDeliveryDefault?: string;
   /** Page scaling mode: 'fit' (Fit Printable), 'shrink' (Shrink Oversized), 'none' (100% Actual Size), or 'fill' (Fit Paper). */
   scaling?: PageScaling;
+  /** How the phone talks to it, found when it was added: IPPS (TLS, certificate pinned) or plain IPP. */
+  security?: 'encrypted' | 'not-encrypted';
+  /** SHA-256 of its certificate when encrypted (the pin itself is kept natively). */
+  fingerprint?: string;
 };
 export type AirPrintPrinter = Base & { kind: 'airprint'; url: string };
 export type DialogPrinter = Base & { kind: 'dialog' };

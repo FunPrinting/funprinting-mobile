@@ -13,6 +13,7 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.util.ArrayDeque
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Finds IPP printers on the local network (Bonjour / mDNS service types _ipp._tcp and _ipps._tcp)
@@ -22,62 +23,62 @@ class PrinterDiscoveryModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
 
+  private val pinStore: TlsPinStore by lazy { TlsPinStore(context.applicationContext) }
+
   override fun definition() = ModuleDefinition {
     Name("PrinterDiscovery")
 
     AsyncFunction("scan") { timeoutMs: Int, promise: Promise ->
-      Scan(context, timeoutMs.toLong().coerceIn(1000, 15000)) { promise.resolve(it) }.start()
+      val once = SettleOnce(promise)
+      try {
+        Scan(context, timeoutMs.toLong().coerceIn(1000, 15000)) { once.resolve(it) }.start()
+      } catch (t: Throwable) {
+        once.fail(t, "SCAN_FAILED", "Printer search failed")
+      }
     }
 
     AsyncFunction("probePrinter") { address: String, promise: Promise ->
-      Thread {
-        try {
-          val res = IppClient.probePrinter(address)
-          promise.resolve(res)
-        } catch (e: Exception) {
-          promise.reject("PROBE_FAILED", e.message ?: "Printer probe failed", e)
-        }
-      }.start()
+      background(promise, "PROBE_FAILED", "Printer probe failed") {
+        IppClient.probePrinter(address, pinStore)
+      }
     }
 
     AsyncFunction("sendIpp") { url: String, requestBase64: String, promise: Promise ->
-      Thread {
-        try {
-          val reqBytes = Base64.decode(requestBase64, Base64.DEFAULT)
-          val (code, respBytes) = IppClient.sendIpp(url, reqBytes)
-          val respBase64 = Base64.encodeToString(respBytes, Base64.NO_WRAP)
-          promise.resolve(
-            mapOf(
-              "status" to code,
-              "responseBase64" to respBase64
-            )
-          )
-        } catch (e: Exception) {
-          promise.reject("IPP_SEND_FAILED", e.message ?: "IPP request failed", e)
-        }
-      }.start()
+      background(promise, "IPP_SEND_FAILED", "IPP request failed") {
+        val reqBytes = Base64.decode(requestBase64, Base64.DEFAULT)
+        val (code, respBytes) = IppClient.sendIpp(url, reqBytes, pinStore)
+        mapOf(
+          "status" to code,
+          "responseBase64" to Base64.encodeToString(respBytes, Base64.NO_WRAP)
+        )
+      }
     }
 
     AsyncFunction("printRaster") { printerUrl: String, pdfUri: String, options: Map<String, Any?>, promise: Promise ->
-      Thread {
-        try {
-          val res = IppClient.printRaster(context, printerUrl, pdfUri, options)
-          promise.resolve(res)
-        } catch (e: Exception) {
-          promise.reject("RASTER_PRINT_FAILED", e.message ?: "Raster printing failed", e)
-        }
-      }.start()
+      background(promise, "RASTER_PRINT_FAILED", "Raster printing failed") {
+        IppClient.printRaster(context, printerUrl, pdfUri, options, pinStore)
+      }
     }
 
     AsyncFunction("getJobStatus") { printerUrl: String, jobId: Int, promise: Promise ->
-      Thread {
-        try {
-          val res = IppClient.getJobStatus(printerUrl, jobId)
-          promise.resolve(res)
-        } catch (e: Exception) {
-          promise.reject("JOB_STATUS_FAILED", e.message ?: "Get job status failed", e)
-        }
-      }.start()
+      background(promise, "JOB_STATUS_FAILED", "Get job status failed") {
+        IppClient.getJobStatus(printerUrl, jobId, pinStore)
+      }
+    }
+
+    /** The saved certificate fingerprint (sha256 hex) for host:port, or null. */
+    AsyncFunction("getPrinterPin") { host: String, port: Int, promise: Promise ->
+      background(promise, "PIN_FAILED", "Could not read the printer certificate") {
+        pinStore.pin(IppPolicy.pinKey(host, port))
+      }
+    }
+
+    /** "Trust again": forgets the pin (and the IPPS-worked mark) for host:port. */
+    AsyncFunction("forgetPrinterPin") { host: String, port: Int, promise: Promise ->
+      background(promise, "PIN_FAILED", "Could not forget the printer certificate") {
+        pinStore.forget(IppPolicy.pinKey(host, port))
+        true
+      }
     }
 
     AsyncFunction("startStationService") { title: String, message: String, promise: Promise ->
@@ -111,6 +112,61 @@ class PrinterDiscoveryModule : Module() {
       }
       promise.resolve(true)
     }
+  }
+}
+
+/** Resolves or rejects a promise once; later calls are ignored. */
+private class SettleOnce(private val promise: Promise) {
+  private val settled = AtomicBoolean(false)
+
+  fun resolve(value: Any?) {
+    if (!settled.compareAndSet(false, true)) return
+    try {
+      promise.resolve(value)
+    } catch (t: Throwable) {
+      // The value could not be passed to JavaScript: the promise is still open
+      promise.reject(if (t is OutOfMemoryError) "OUT_OF_MEMORY" else "INTERNAL", "Could not return the result (${t.javaClass.simpleName})", null)
+    }
+  }
+
+  fun reject(code: String, message: String, cause: Throwable?) {
+    if (settled.compareAndSet(false, true)) promise.reject(code, message, cause)
+  }
+
+  /**
+   * Any Throwable -> a rejection: PrinterException keeps its code, other exceptions get
+   * [code], OutOfMemoryError -> OUT_OF_MEMORY, any other Error -> INTERNAL.
+   */
+  fun fail(t: Throwable, code: String, fallbackMessage: String) {
+    when (t) {
+      is PrinterException -> reject(t.code, t.message ?: fallbackMessage, t)
+      is Exception -> reject(code, t.message ?: fallbackMessage, t)
+      // No cause attached: memory is short, keep the rejection small
+      is OutOfMemoryError -> reject("OUT_OF_MEMORY", "Not enough memory on this phone to finish ($fallbackMessage). Try a lower print resolution (DPI).", null)
+      else -> reject("INTERNAL", "$fallbackMessage: internal error (${t.javaClass.simpleName})", null)
+    }
+  }
+}
+
+/** Runs [block] on a new worker thread and settles [promise] exactly once with its result or error. */
+private fun background(promise: Promise, code: String, fallbackMessage: String, block: () -> Any?) {
+  val once = SettleOnce(promise)
+  val worker = Runnable {
+    try {
+      once.resolve(block())
+    } catch (t: Throwable) {
+      try {
+        once.fail(t, code, fallbackMessage)
+      } catch (_: Throwable) {
+        once.reject("INTERNAL", fallbackMessage, null)
+      }
+    }
+  }
+  try {
+    Thread(worker, "printer-discovery-worker").start()
+  } catch (t: Throwable) {
+    // e.g. "unable to create new native thread" (OutOfMemoryError)
+    once.fail(t, code, fallbackMessage)
   }
 }
 

@@ -4,7 +4,8 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { Banner, Body, Button, Card, Field, Icon, PickerRow, Row, Screen, Section, Stat, SwitchRow } from '@/components/ui';
-import { OsmMapModal } from '@/components/OsmMapModal';
+import { MapPickerModal } from '@/components/MapPickerModal';
+import { ShopQrSection } from '@/components/ShopQrSection';
 import { api } from '@/lib/session';
 import { space, type, useTheme } from '@/theme';
 
@@ -453,6 +454,7 @@ export default function ShopScreen() {
     >
       {error ? <Banner tone="warning" title={error} message="Pull down to try again." /> : null}
       {profile && !profile.isActive ? <Banner tone="info" title="Waiting for approval" message="FunPrinting is reviewing your shop. You can go online once it is approved." /> : null}
+      <ShopQrSection />
 
       {financials ? (
         <Card>
@@ -784,7 +786,7 @@ export default function ShopScreen() {
               <SwitchRow
                 first
                 title="Accept Cash on Pickup"
-                subtitle="Requires chat confirmation + summary QR scan at handover"
+                subtitle="You confirm each order in chat, and mark the cash received at pickup"
                 value={codEnabled}
                 onValueChange={edit(setCodEnabled)}
               />
@@ -953,7 +955,7 @@ export default function ShopScreen() {
         </>
       ) : null}
 
-      <OsmMapModal
+      <MapPickerModal
         visible={mapTarget !== null}
         title={
           mapTarget?.kind === 'point'

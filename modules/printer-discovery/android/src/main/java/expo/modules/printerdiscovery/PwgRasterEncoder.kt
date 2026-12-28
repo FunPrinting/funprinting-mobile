@@ -177,26 +177,12 @@ object PwgRasterEncoder {
         throw IllegalArgumentException("No valid pages to print (document has $totalDocPages pages)")
       }
 
-      // LIFO Stack page ordering for face-up printer output (e.g. Epson L3250):
-      // When reverseOrder is true, print from Page N down to Page 1 so Page 1 finishes on top of the tray.
-      val orderedPages = if (reverseOrder) {
-        if (isDuplex && targetPages.size > 1) {
-          // For duplex, reverse by 2-page sheet units (Sheet K, Sheet K-1, ..., Sheet 1)
-          val sheets = mutableListOf<List<Int>>()
-          var idx = 0
-          while (idx < targetPages.size) {
-            val sheet = if (idx + 1 < targetPages.size) listOf(targetPages[idx], targetPages[idx + 1]) else listOf(targetPages[idx])
-            sheets.add(sheet)
-            idx += 2
-          }
-          sheets.reversed().flatten()
-        } else {
-          targetPages.reversed()
-        }
-      } else {
-        targetPages
-      }
-
+      // Page order (mirrored in src/lib/stackOrder.ts pageOrder and test/pwgRaster.test.ts; keep in sync).
+      // isDuplex means the printer duplexes this job, so pages go by sheet: (1,2) (3,4) ... and an
+      // odd count gets a BLANK back, so the pairs stay right and every copy starts on a new sheet.
+      // reverseOrder (face-up trays, e.g. Epson L3250): units are sent last first so Page 1 ends on top.
+      //   5 pages single-sided: 5,4,3,2,1   5 pages duplex: 5,blank,3,4,1,2
+      val orderedPages = pageOrder(targetPages, reverseOrder, isDuplex)
       // In-colour page lookup for mixed jobs (1-based page numbers from source document)
       val inColor = colorPages?.filter { it >= 1 }?.toSet()
 
@@ -208,22 +194,44 @@ object PwgRasterEncoder {
       val mediaHeightPx = Math.round(mediaHeightPt * dpi / 72f)
 
       val numCopies = copies.coerceAtLeast(1)
-      val totalRasterPages = targetPages.size * numCopies
+      val totalRasterPages = orderedPages.size * numCopies
 
       // 1. Write the 4-byte PWG file synchronization word
       outputStream.write(SYNC_WORD)
 
       // 2. Encode each page onto the physical media canvas, repeating for all copies (collated)
       for (copy in 1..numCopies) {
-        for (pageIdx in orderedPages) {
+        for ((position, pageIdx) in orderedPages.withIndex()) {
         val docPageNumber = pageIdx + 1
+        val bitmap = Bitmap.createBitmap(mediaWidthPx, mediaHeightPx, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.WHITE)
+        if (pageIdx == BLANK) {
+          // Blank back of the last sheet: a white page in the same colour mode as its front
+          val sheetColor = when (jobColor.lowercase()) {
+            "bw" -> false
+            "color" -> true
+            else -> inColor != null && sheetHasColor(orderedPages, position, inColor)
+          }
+          outputStream.write(
+            createPageHeader(
+              widthPixels = mediaWidthPx,
+              heightPixels = mediaHeightPx,
+              pageWidthPoints = Math.round(mediaWidthPt),
+              pageHeightPoints = Math.round(mediaHeightPt),
+              dpi = dpi,
+              isColor = sheetColor,
+              isDuplex = isDuplex,
+              pageSizeName = pageSizeName,
+              totalPages = totalRasterPages
+            )
+          )
+          encodeBitmapScanlines(bitmap, sheetColor, outputStream)
+          bitmap.recycle()
+          continue
+        }
         val page = renderer.openPage(pageIdx)
         val docWidthPt = page.width.toFloat()
         val docHeightPt = page.height.toFloat()
-
-        val bitmap = Bitmap.createBitmap(mediaWidthPx, mediaHeightPx, Bitmap.Config.ARGB_8888)
-        bitmap.eraseColor(Color.WHITE)
-
         val matrix = android.graphics.Matrix()
         when (scaling.lowercase()) {
           "none" -> {
@@ -298,15 +306,16 @@ object PwgRasterEncoder {
         // - "bw" job: always 8-bit sGray (fires all 180 black nozzles at ~16 scrolls)
         // - "color" job: always 24-bit sRGB (fires color nozzles at ~34 scrolls)
         // - "mixed" job: checks inColor page set (or auto-scans bitmap if inColor is null).
-        //   In duplex, both sides of a physical sheet share color mode if either has color.
+        //   In duplex, both sides of a physical sheet share color mode if either has color. The sheet
+        //   is found by position in the sent order (positions 0-1, 2-3, ...), so it stays right after
+        //   reversal, with a page subset, and with a blank back.
         val pageIsColor = when (jobColor.lowercase()) {
           "bw" -> false
           "color" -> true
           else -> {
             if (inColor != null) {
               if (isDuplex) {
-                val sheetStart = if (docPageNumber % 2 == 1) docPageNumber else docPageNumber - 1
-                (sheetStart in inColor) || ((sheetStart + 1) in inColor)
+                sheetHasColor(orderedPages, position, inColor)
               } else {
                 docPageNumber in inColor
               }
@@ -338,6 +347,26 @@ object PwgRasterEncoder {
       renderer.close()
       pfd.close()
     }
+  }
+
+  /** Marks a blank page in a page order. */
+  const val BLANK = -1
+
+  /**
+   * The order pages are sent in (0-based page indices, BLANK for a blank back).
+   * Mirrored in src/lib/stackOrder.ts (pageOrder) and test/pwgRaster.test.ts; keep them in sync.
+   */
+  fun pageOrder(pages: List<Int>, reverseOrder: Boolean, isDuplex: Boolean): List<Int> {
+    val padded = if (isDuplex && pages.size % 2 == 1) pages + BLANK else pages
+    if (!reverseOrder) return padded
+    if (!isDuplex) return padded.reversed()
+    return padded.chunked(2).reversed().flatten()
+  }
+
+  /** Does the sheet holding `position` (positions 0-1, 2-3, ...) carry a colour page? */
+  private fun sheetHasColor(order: List<Int>, position: Int, inColor: Set<Int>): Boolean {
+    val start = position - position % 2
+    return (start until minOf(start + 2, order.size)).any { order[it] != BLANK && (order[it] + 1) in inColor }
   }
 
   private fun encodeBitmapScanlines(

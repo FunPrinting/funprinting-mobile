@@ -7,15 +7,21 @@ import { File } from 'expo-file-system';
 import * as Print from 'expo-print';
 import { useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
+import { forgetPrinterPin } from '../../modules/printer-discovery';
 import { Banner, Body, Button, Card, Field, Pill, PickerRow, Section, SwitchRow } from '@/components/ui';
 import type { FoundPrinter } from '@/lib/discovery';
 import { canSearch, findPrinters } from '@/lib/findPrinters';
+import { printerHostPort } from '@/lib/ipp';
 import { chooseAirPrintPrinter, checkIppPrinter, printFile } from '@/lib/printers';
+import { CERT_CHANGED_MESSAGE, isCertChanged, securityLabel, securityOf, shortFingerprint } from '@/lib/printerTrust';
 import type { IppPrinter, PrinterEntry } from '@/lib/printerModel';
 import { changePrinterDpi, changePrinterReverseOrder, changePrinterScaling, preferForBw, removePrinter, savePrinter, settingsStore, switchPrinter } from '@/lib/settings';
+import { reverseOrderFor } from '@/lib/stackOrder';
 import { useStore } from '@/lib/store';
 import { space } from '@/theme';
 
+/** Why the LIFO switch is on or off. */
+const REVERSE_SOURCE = { shop: 'Set by you.', printer: 'Default: reported by the printer.', type: 'Default for this type of printer.', default: 'Default.' } as const;
 type Message = { tone: 'success' | 'danger' | 'info'; title: string; text?: string };
 
 function abilities(p: PrinterEntry): string {
@@ -23,7 +29,7 @@ function abilities(p: PrinterEntry): string {
   if (p.kind === 'airprint') return 'AirPrint · uses the printer\'s own settings';
   const isRaster = !p.formats.includes('application/pdf') && p.formats.includes('image/pwg-raster');
   const dpiText = p.kind === 'ipp' ? `${p.dpi || 300} DPI` : '';
-  const orderText = p.kind === 'ipp' && p.reverseOrder === false ? '1→N' : 'LIFO';
+  const orderText = reverseOrderFor(p).value ? 'LIFO' : '1→N';
   const scaleText =
     p.kind === 'ipp'
       ? p.scaling === 'none'
@@ -44,8 +50,8 @@ function abilities(p: PrinterEntry): string {
 }
 
 /** Reads a printer's properties over IPP and returns the entry to save, or explains why not. */
-async function readPrinter(address: string, uuid?: string): Promise<{ entry: IppPrinter } | { error: Message }> {
-  const { summary, caps, uuid: reported, urls } = await checkIppPrinter(address);
+async function readPrinter(address: string, uuid?: string, keepId?: string): Promise<{ entry: IppPrinter } | { error: Message }> {
+  const { summary, caps, uuid: reported, urls, security, fingerprint } = await checkIppPrinter(address);
   const supportsPdf = caps.formats.includes('application/pdf');
   const supportsPwg = caps.formats.includes('image/pwg-raster');
 
@@ -58,9 +64,11 @@ async function readPrinter(address: string, uuid?: string): Promise<{ entry: Ipp
       },
     };
   }
-  const id = uuid || reported || urls.ipp;
-  return { entry: { kind: 'ipp', id, uuid: uuid || reported, name: summary.name, address: urls.ipp, enabled: true, preferredBw: false, ...caps } };
+  const id = keepId || uuid || reported || urls.ipp;
+  return { entry: { kind: 'ipp', id, uuid: uuid || reported, name: summary.name, address: urls.ipp, enabled: true, preferredBw: false, ...caps, security, fingerprint } };
 }
+
+const certChangedMessage = (): Message => ({ tone: 'danger', title: 'Printer certificate changed', text: CERT_CHANGED_MESSAGE });
 
 export default function PrinterSetup() {
   const { printers } = useStore(settingsStore);
@@ -69,6 +77,9 @@ export default function PrinterSetup() {
   const [found, setFound] = useState<FoundPrinter[]>([]);
   const [searched, setSearched] = useState(false);
   const [message, setMessage] = useState<Message>();
+  /** Printers whose certificate did not match the saved one (shown with "Trust again"). */
+  const [certChanged, setCertChanged] = useState<string[]>([]);
+  const flagCertChanged = (id: string) => setCertChanged((ids) => (ids.includes(id) ? ids : [...ids, id]));
 
   const known = (f: FoundPrinter) => printers.some((p) => p.kind === 'ipp' && ((f.uuid && p.uuid === f.uuid) || p.address === f.address));
   const fresh = found.filter((f) => !known(f));
@@ -112,6 +123,11 @@ export default function PrinterSetup() {
       setMessage({ tone: 'success', title: `${r.entry.name} is ready`, text: abilities(r.entry) });
       if (key === 'manual') setAddress('');
     } catch (err) {
+      if (isCertChanged(err)) {
+        const saved = printers.find((p) => p.kind === 'ipp' && ((uuid && p.uuid === uuid) || p.address === addr));
+        if (saved) flagCertChanged(saved.id);
+        return setMessage(certChangedMessage());
+      }
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.includes('426') || msg.includes('requires Android') || msg.includes('secure connections') || msg.includes('raster')) {
         Alert.alert(
@@ -151,10 +167,47 @@ export default function PrinterSetup() {
       await printFile(printer, new File(uri), { url: uri, printUrl: uri, name: 'test.pdf', copies: 1 }, 'FunPrinting test page', () => undefined);
       setMessage({ tone: 'success', title: 'Test page sent', text: printer.name });
     } catch (err) {
+      if (isCertChanged(err)) {
+        flagCertChanged(printer.id);
+        return setMessage(certChangedMessage());
+      }
       setMessage({ tone: 'danger', title: 'Test page failed', text: err instanceof Error ? err.message : undefined });
     } finally {
       setBusy(null);
     }
+  };
+
+  /** "Trust again": forget the saved certificate, then read the printer again (saves the new one). */
+  const trustAgain = (printer: IppPrinter) => {
+    Alert.alert(
+      'Trust this printer again?',
+      'Only do this if you replaced or reset this printer. The phone will accept the certificate the printer shows now and save it.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Trust again',
+          onPress: async () => {
+            setBusy(`trust:${printer.id}`);
+            setMessage(undefined);
+            try {
+              const { host, port } = printerHostPort(printer.address);
+              await forgetPrinterPin(host, port);
+              const r = await readPrinter(printer.address, printer.uuid, printer.id);
+              if ('error' in r) return setMessage(r.error);
+              savePrinter(r.entry);
+              setCertChanged((ids) => ids.filter((id) => id !== printer.id));
+              const fp = r.entry.fingerprint ? ` · certificate ${shortFingerprint(r.entry.fingerprint)}` : '';
+              setMessage({ tone: 'success', title: `${r.entry.name} trusted`, text: `${securityLabel(securityOf(r.entry))}${fp}` });
+            } catch (err) {
+              if (isCertChanged(err)) return setMessage(certChangedMessage());
+              setMessage({ tone: 'danger', title: 'Could not reach the printer', text: err instanceof Error ? err.message : undefined });
+            } finally {
+              setBusy(null);
+            }
+          },
+        },
+      ]
+    );
   };
 
   const enabledCount = printers.filter((p) => p.enabled).length;
@@ -174,10 +227,23 @@ export default function PrinterSetup() {
           {printers.map((p, i) => (
             <View key={p.id} style={{ gap: space.sm }}>
               <SwitchRow first={i === 0} title={p.name} subtitle={abilities(p)} value={p.enabled} onValueChange={(on) => switchPrinter(p.id, on)} />
+              {p.kind === 'ipp' ? (
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, flexWrap: 'wrap' }}>
+                  {certChanged.includes(p.id) ? (
+                    <Pill label="Certificate changed" tone="danger" />
+                  ) : (
+                    <Pill label={securityLabel(securityOf(p))} tone={securityOf(p) === 'encrypted' ? 'success' : 'warning'} />
+                  )}
+                  {p.fingerprint && securityOf(p) === 'encrypted' ? <Body tone="tertiary">{`Certificate ${shortFingerprint(p.fingerprint)}`}</Body> : null}
+                </View>
+              ) : null}
               <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
                 <Button variant="secondary" title="Test page" onPress={() => testPage(p)} loading={busy === `test:${p.id}`} />
                 {p.enabled && enabledCount > 1 && (p.kind !== 'ipp' || p.colorModes.includes('color')) ? (
                   <Button variant="secondary" title={p.preferredBw ? 'Preferred for B&W ✓' : 'Prefer for B&W'} onPress={() => preferForBw(p.id, !p.preferredBw)} />
+                ) : null}
+                {p.kind === 'ipp' && Platform.OS === 'android' && (securityOf(p) === 'encrypted' || certChanged.includes(p.id)) ? (
+                  <Button variant="secondary" title="Trust again" onPress={() => trustAgain(p)} loading={busy === `trust:${p.id}`} disabled={busy !== null} />
                 ) : null}
                 <Button variant="plain" title="Remove" onPress={() => removePrinter(p.id)} />
               </View>
@@ -204,13 +270,15 @@ export default function PrinterSetup() {
                     ]}
                     onChange={(v) => changePrinterScaling(p.id, v)}
                   />
-                  <SwitchRow
-                    title="LIFO stack order (Page N to 1)"
-                    subtitle="Prints last page first so Page 1 lands on top of face-up output trays"
-                    value={p.reverseOrder !== false}
-                    onValueChange={(on) => changePrinterReverseOrder(p.id, on)}
-                  />
                 </View>
+              ) : null}
+              {p.kind === 'ipp' ? (
+                <SwitchRow
+                  title="LIFO stack order (Page N to 1)"
+                  subtitle={`For face-up trays (most inkjets): Page 1 and the order summary land on top. Off for face-down trays (most lasers). ${REVERSE_SOURCE[reverseOrderFor(p).source]}`}
+                  value={reverseOrderFor(p).value}
+                  onValueChange={(on) => changePrinterReverseOrder(p.id, on)}
+                />
               ) : null}
             </View>
           ))}
@@ -227,7 +295,7 @@ export default function PrinterSetup() {
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
                 <View style={{ flex: 1 }}>
                   <Body tone="primary">{f.name}</Body>
-                  <Body tone="tertiary">{f.secureOnly ? 'Only offers a secure connection this phone cannot use' : (f.addresses[0] ?? 'Wi-Fi')}</Body>
+                  <Body tone="tertiary">{f.addresses[0] ?? 'Wi-Fi'}</Body>
                 </View>
                 {f.announced.color !== undefined ? <Pill label={f.announced.color ? 'Colour' : 'B&W'} /> : null}
               </View>

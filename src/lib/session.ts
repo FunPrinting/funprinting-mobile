@@ -236,8 +236,34 @@ export async function api<T = any>(path: string, init: { method?: string; body?:
   return result;
 }
 
+/** Authenticated GET that returns the raw response (e.g. a PDF); refreshes once on 401. Network errors throw. */
+export async function apiRaw(path: string, init: { timeoutMs?: number; fetchImpl?: typeof fetch } = {}): Promise<Response> {
+  const send = (token: string) =>
+    fetchWeb(path, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}`, 'X-App-Platform': 'mobile', 'X-App-Version': Constants.expoConfig?.version ?? '0.0.0' },
+      timeoutMs: init.timeoutMs ?? TIMEOUT_MS,
+      fetchImpl: init.fetchImpl,
+    });
+  let res = await send(await getAccessToken());
+  if (res.status === 401 && tokens) res = await send(await refresh());
+  return res;
+}
+
+const beforeSignOut = new Set<() => Promise<void>>();
+/** Work that needs the API during sign-out (e.g. removing the push token); runs before the device is revoked. */
+export function onBeforeSignOut(fn: () => Promise<void>) {
+  beforeSignOut.add(fn);
+  return () => beforeSignOut.delete(fn);
+}
+
 export async function signOut() {
   if (!tokens) return;
+  // Bounded so a slow network can't hold up sign-out
+  await Promise.race([
+    Promise.allSettled([...beforeSignOut].map((fn) => fn())),
+    new Promise((resolve) => setTimeout(resolve, 6000)),
+  ]);
   try {
     // Revoke this device so its tokens can't be used again
     await api('/api/partner/devices', { method: 'DELETE', body: { deviceId: tokens.deviceId }, timeoutMs: 5000 });

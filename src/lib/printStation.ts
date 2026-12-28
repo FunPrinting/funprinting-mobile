@@ -13,12 +13,14 @@
 import { Alert, AppState, Platform } from 'react-native';
 import { startStationService } from '../../modules/printer-discovery';
 import { reportError } from './errors';
-import { cannotPrintJob, nextJob, type Job } from './jobLogic';
+import { cannotPrintJob, filesAlreadyDone, nextJob, type Job } from './jobLogic';
 import { jobsStore, syncJobs } from './jobs';
 import { refindPrinter } from './findPrinters';
 import { clearDownloads, downloadJobFile, printFile, printOrderSummary } from './printers';
+import { planOrderStack, stackModeFor } from './stackOrder';
 import { api, deviceId, NotSignedInError } from './session';
 import { printerLabel, routerPrinter, type PrinterEntry } from './printerModel';
+import { isCertChanged, mayHavePrinted } from './printerTrust';
 import { choosePrinter } from './router';
 import { settingsStore } from './settings';
 import { readJson, writeJson } from './storage';
@@ -137,14 +139,54 @@ function confirm(title: string, message: string, buttons: { text: string; value:
   });
 }
 
+/** Prints the order summary slip on `preferred`, else a printer this job used, else the first one on. */
+async function printSummarySlip(job: Job, preferred?: PrinterEntry) {
+  if (switchedOn().length === 0) return;
+  try {
+    setStatus('Printing order summary…');
+    let orderData: any =
+      (job as any).customerInfo && (job as any).paymentMethod ? job : undefined;
+    if (!orderData && job.orderId) {
+      try {
+        const res = await api('/api/partner/orders/' + encodeURIComponent(job.orderId));
+        if (res.ok && (res.data as any)?.order) {
+          orderData = (res.data as any).order;
+        }
+      } catch {
+        // ignore network failure for order metadata
+      }
+    }
+    const summaryPrinter = preferred || switchedOn().find((p) => usedPrinters.includes(p.name)) || switchedOn()[0];
+    await printOrderSummary(summaryPrinter, job, orderData, setStatus);
+  } catch (summaryErr) {
+    reportError(new Error(`Order summary slip failed: ${summaryErr instanceof Error ? summaryErr.message : String(summaryErr)}`), {
+      level: 'warning',
+      context: { jobId: job.jobId },
+    });
+  }
+}
 /** Prints the current job's remaining files. Returns when finished or stopped. */
 async function printCurrent() {
   const cur = saved.current!;
   const job = cur.job;
   usedPrinters = [];
   startHeartbeat(job.jobId);
-  for (let i = 0; i < job.files.length; i++) {
-    if (cur.done.includes(i)) continue;
+  // The whole order is one stack (src/lib/stackOrder.ts): on a face-up printer the files go last
+  // first and the summary last, so it ends on top; on a face-down printer the summary goes first.
+  // Decided by the printer the first remaining file goes to.
+  const remaining = job.files.map((_, i) => i).filter((i) => !cur.done.includes(i));
+  const leadChoice = remaining.length ? choosePrinter(job.files[remaining[0]], switchedOn().map(routerPrinter)) : null;
+  const lead = leadChoice && 'printer' in leadChoice ? switchedOn().find((p) => p.id === leadChoice.printer.id) : switchedOn()[0];
+  const mode = stackModeFor(lead);
+  const wantSlip = settingsStore.get().summarySlip !== false;
+  // A summary printed first is not printed again when a half-printed job resumes
+  const steps = planOrderStack(remaining, mode, wantSlip && (mode !== 'face-down' || cur.done.length === 0));
+  for (const step of steps) {
+    if (step.kind === 'summary') {
+      await printSummarySlip(job, mode === 'face-down' ? lead : undefined);
+      continue;
+    }
+    const i = step.index;
     const file = job.files[i];
     const label = `#${job.deliveryNumber || job.orderId}`;
     stationStore.set({ current: { jobId: job.jobId, label, file: i + 1, files: job.files.length, status: 'Downloading…' } });
@@ -186,6 +228,9 @@ async function printCurrent() {
       } catch (err) {
         lastError = err instanceof Error ? err.message : String(err);
         failedOn.push(printer.id);
+        // The printer may already have this job (connection broke mid-send), or its certificate
+        // changed: sending it again automatically could print twice or to the wrong device
+        if (mayHavePrinted(err) || isCertChanged(err)) break;
         // The printer may have a new IP address (router restart): look for it by its own id and retry
         if (printer.kind === 'ipp' && /not reachable|failed to connect|connection refused|timed out|timeout|no route|unreachable|econnrefused|ehostunreach|enetunreach|connection reset/i.test(lastError)) {
           const moved = await refindPrinter(printer).catch(() => null);
@@ -236,31 +281,6 @@ async function printCurrent() {
     cur.done.push(i);
     persist();
   }
-  const s = settingsStore.get();
-  if (s.summarySlip !== false && switchedOn().length > 0) {
-    try {
-      setStatus('Printing order summary…');
-      let orderData: any =
-        (job as any).customerInfo && (job as any).paymentMethod ? job : undefined;
-      if (!orderData && job.orderId) {
-        try {
-          const res = await api('/api/partner/orders/' + encodeURIComponent(job.orderId));
-          if (res.ok && (res.data as any)?.order) {
-            orderData = (res.data as any).order;
-          }
-        } catch {
-          // ignore network failure for order metadata
-        }
-      }
-      const summaryPrinter = switchedOn().find((p) => usedPrinters.includes(p.name)) || switchedOn()[0];
-      await printOrderSummary(summaryPrinter, job, orderData, setStatus);
-    } catch (summaryErr) {
-      reportError(new Error(`Order summary slip failed: ${summaryErr instanceof Error ? summaryErr.message : String(summaryErr)}`), {
-        level: 'warning',
-        context: { jobId: job.jobId },
-      });
-    }
-  }
   finish(job, 'printed');
 }
 
@@ -269,10 +289,22 @@ async function reconcile(): Promise<boolean> {
   const cur = saved.current;
   if (!cur) return false;
   const sj = jobsStore.get().jobs.find((j) => j.jobId === cur.job.jobId);
-  if (sj && (sj.status === 'claimed' || sj.status === 'printing') && sj.claimedBy === deviceId()) return true;
+  // Sent to print again by the shop: start from the first file, not where the old run stopped
+  const resume = (server: Job) => {
+    cur.done = filesAlreadyDone(cur, server);
+    cur.job = { ...cur.job, ...server };
+    persist();
+  };
+  if (sj && (sj.status === 'claimed' || sj.status === 'printing') && sj.claimedBy === deviceId()) {
+    resume(sj);
+    return true;
+  }
   if (sj && (sj.status === 'queued' || (sj.status === 'failed' && !sj.claimedBy))) {
-    const res = await api(jobPath(sj.jobId), { method: 'POST', body: { action: 'claim' } });
-    if (res.ok) return true;
+    const res = await api<{ job?: Job }>(jobPath(sj.jobId), { method: 'POST', body: { action: 'claim' } });
+    if (res.ok) {
+      resume(res.data.job ?? sj);
+      return true;
+    }
   }
   saved.current = null;
   persist();

@@ -6,20 +6,26 @@ const txt = { ty: 'EPSON L3250 Series', UUID: 'CFE92100-67C4-11D4-A45F-D4808B1C0
 const ipp: FoundService = { name: 'EPSON L3250 Series', type: 'ipp', port: 631, addresses: ['192.168.1.9', 'fe80::1'], txt };
 const ipps: FoundService = { ...ipp, type: 'ipps', addresses: ['192.168.1.9'] };
 
-test('IPP and IPPS announcements of one printer become one entry with a plain IPP address', () => {
+test('IPP and IPPS announcements of one printer become one entry with the encrypted (IPPS) address', () => {
   const found = mergeFound([ipps, ipp]);
   assert.equal(found.length, 1);
   assert.equal(found[0].uuid, 'cfe92100-67c4-11d4-a45f-d4808b1c0ba2');
-  assert.equal(found[0].address, 'ipp://192.168.1.9:631/ipp/print');
+  assert.equal(found[0].address, 'ipps://192.168.1.9:631/ipp/print');
+  assert.equal(found[0].secure, true);
   assert.deepEqual(found[0].addresses, ['192.168.1.9']);
   assert.deepEqual(found[0].announced, { color: true, duplex: false, pdf: false });
   assert.equal(found[0].secureOnly, false);
 });
 
-test('a printer that only announces IPPS is marked as such and has no plain address', () => {
+test('a printer that only announces IPPS is marked as such and gets an ipps address', () => {
   const [f] = mergeFound([ipps]);
   assert.equal(f.secureOnly, true);
-  assert.equal(f.address, undefined);
+  assert.equal(f.address, 'ipps://192.168.1.9:631/ipp/print');
+});
+test('a printer that only announces plain IPP keeps an ipp address and is not secure', () => {
+  const [f] = mergeFound([ipp]);
+  assert.equal(f.secure, false);
+  assert.equal(f.address, 'ipp://192.168.1.9:631/ipp/print');
 });
 
 test('two printers stay apart; names sort', () => {
@@ -38,8 +44,8 @@ test('IPv6 addresses go in brackets and sort after IPv4', () => {
 });
 
 test('a saved printer is found again at its new address by uuid', () => {
-  const found = mergeFound([{ ...ipp, addresses: ['192.168.1.77'] }]);
-  assert.equal(relocate({ uuid: 'cfe92100-67c4-11d4-a45f-d4808b1c0ba2', name: 'whatever' }, found)?.address, 'ipp://192.168.1.77:631/ipp/print');
+  const found = mergeFound([{ ...ipp, addresses: ['192.168.1.77'] }, { ...ipps, addresses: ['192.168.1.77'] }]);
+  assert.equal(relocate({ uuid: 'cfe92100-67c4-11d4-a45f-d4808b1c0ba2', name: 'whatever' }, found)?.address, 'ipps://192.168.1.77:631/ipp/print');
   assert.equal(relocate({ uuid: 'other', name: 'EPSON L3250 Series' }, found), null);
 });
 

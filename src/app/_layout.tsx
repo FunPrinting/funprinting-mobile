@@ -1,12 +1,15 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
+import { useNotificationTaps } from '@/lib/push';
 import { useAppServices } from '@/lib/services';
 import { useTheme } from '@/theme';
 
 export default function RootLayout() {
   const session = useAppServices();
   const { colors } = useTheme();
+  // Tapped notifications open their screen once the signed-in tabs are mounted
+  useNotificationTaps(session.status === 'signed-in');
 
   if (session.status === 'loading') return <View style={{ flex: 1, backgroundColor: colors.background }} />;
 

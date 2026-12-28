@@ -5,12 +5,18 @@
  * TypeScript so we can verify page ordering (LIFO), DPI, scaling, header fields,
  * and IPP attribute correctness — all without touching paper.
  *
+ * This is a MIRROR: it does not run the Kotlin. computePageOrder / sheetHasColor / fakePrint
+ * must be kept in sync with PwgRasterEncoder.kt (pageOrder, sheetHasColor, encodePdfToStream)
+ * by hand. The mirror is also checked against src/lib/stackOrder.ts pageOrder, which the PDF
+ * path uses, so all three agree.
+ *
  * Mimics partner-desktop's fileEngine: instead of sending bytes to a socket we
  * capture them in a buffer and parse the PWG 5102.4 structure back out.
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { BLANK as LIB_BLANK, pageOrder as libPageOrder } from '../src/lib/stackOrder.ts';
 
 // ─── Types mirroring the Kotlin encoder ──────────────────────────────────────
 
@@ -151,19 +157,23 @@ function parsePageHeader(buf: Buffer): PageHeader {
 
 // ─── LIFO ordering logic (mirrors PwgRasterEncoder.kt) ──────────────────────
 
+/** PwgRasterEncoder.BLANK: a blank back of the last sheet. */
+const BLANK = -1;
+
+/** Mirrors PwgRasterEncoder.pageOrder: sheet pairs padded with BLANK for duplex, units reversed for LIFO. */
 function computePageOrder(pages: number[], reverseOrder: boolean, isDuplex: boolean): number[] {
-  if (!reverseOrder) return pages;
-  if (isDuplex && pages.length > 1) {
-    const sheets: number[][] = [];
-    let idx = 0;
-    while (idx < pages.length) {
-      const sheet = idx + 1 < pages.length ? [pages[idx], pages[idx + 1]] : [pages[idx]];
-      sheets.push(sheet);
-      idx += 2;
-    }
-    return sheets.reverse().flat();
-  }
-  return [...pages].reverse();
+  const padded = isDuplex && pages.length % 2 === 1 ? [...pages, BLANK] : [...pages];
+  if (!reverseOrder) return padded;
+  if (!isDuplex) return padded.reverse();
+  const sheets: number[][] = [];
+  for (let i = 0; i < padded.length; i += 2) sheets.push(padded.slice(i, i + 2));
+  return sheets.reverse().flat();
+}
+
+/** Mirrors PwgRasterEncoder.sheetHasColor: the sheet is positions 0-1, 2-3, ... of the sent order. */
+function sheetHasColor(order: number[], position: number, inColor: Set<number>): boolean {
+  const start = position - (position % 2);
+  return order.slice(start, start + 2).some((i) => i !== BLANK && inColor.has(i + 1));
 }
 
 // ─── Scaling computation (mirrors PwgRasterEncoder.kt) ──────────────────────
@@ -315,10 +325,10 @@ async function fakePrint(job: FakePrintJob): Promise<FakePrintResult> {
   // Build PWG headers
   const inColor = job.colorPages ? new Set(job.colorPages.filter(p => p >= 1)) : null;
   const numCopies = Math.max(1, job.copies || 1);
-  const totalRasterPages = targetPages.length * numCopies;
+  const totalRasterPages = orderedPages.length * numCopies;
   const pageResults: { originalPageIndex: number; header: PageHeader }[] = [];
   for (let c = 0; c < numCopies; c++) {
-    for (const pageIdx of orderedPages) {
+    for (const [position, pageIdx] of orderedPages.entries()) {
       const docPageNum = pageIdx + 1;
       let pageIsColor = job.isColor;
       if (job.colorMode === 'bw') {
@@ -326,12 +336,13 @@ async function fakePrint(job: FakePrintJob): Promise<FakePrintResult> {
       } else if (job.colorMode === 'color') {
         pageIsColor = true;
       } else if (job.colorMode === 'mixed' && inColor !== null) {
-        if (job.isDuplex) {
-          const sheetStart = docPageNum % 2 === 1 ? docPageNum : docPageNum - 1;
-          pageIsColor = inColor.has(sheetStart) || inColor.has(sheetStart + 1);
+        if (job.isDuplex || pageIdx === BLANK) {
+          pageIsColor = sheetHasColor(orderedPages, position, inColor);
         } else {
           pageIsColor = inColor.has(docPageNum);
         }
+      } else if (job.colorMode === 'mixed' && pageIdx === BLANK) {
+        pageIsColor = false; // auto-detect: a blank page has no colour pixels
       }
 
       const headerBuf = createPageHeader({
@@ -398,8 +409,10 @@ describe(`Fake Printer · Order ${ORDER_ID} · 7-page A4 Mixed Colour document`,
       reverseOrder: true, scaling: 'fit',
     });
     const order = result.pages.map(p => p.originalPageIndex);
-    // 7 pages → sheets: [0,1] [2,3] [4,5] [6] → reversed: [6] [4,5] [2,3] [0,1]
-    assert.deepEqual(order, [6, 4, 5, 2, 3, 0, 1], 'Duplex LIFO reverses by 2-page sheet units');
+    // 7 pages → sheets: [0,1] [2,3] [4,5] [6,blank] → reversed: [6,blank] [4,5] [2,3] [0,1]
+    // (The old order [6,4,5,2,3,0,1] put page 7 and page 5 on one sheet.)
+    assert.deepEqual(order, [6, BLANK, 4, 5, 2, 3, 0, 1], 'Duplex LIFO reverses by 2-page sheet units, odd sheet padded');
+    assert.equal(result.pages[0].header.totalPages, 8, 'TotalPageCount includes the blank back');
   });
 
   test('LIFO ON (duplex, even page count): all sheets pair correctly', async () => {
@@ -658,6 +671,67 @@ describe(`Fake Printer · Order ${ORDER_ID} · 7-page A4 Mixed Colour document`,
     // Pages 2,5,7 → 0-based: 1,4,6 → reversed: 6,4,1
     assert.deepEqual(order, [6, 4, 1], 'Subset pages reversed in LIFO order');
     assert.equal(result.pages.length, 3);
+  });
+
+  // ─── Page order for totals 1..6 (blank markers) ─────────────────────
+
+  test('Page order totals 1..6: single-sided and duplex, LIFO on and off, matches src/lib/stackOrder.ts', () => {
+    const B = BLANK;
+    const lifoSingle: Record<number, number[]> = { 1: [0], 2: [1, 0], 3: [2, 1, 0], 4: [3, 2, 1, 0], 5: [4, 3, 2, 1, 0], 6: [5, 4, 3, 2, 1, 0] };
+    const lifoDuplex: Record<number, number[]> = {
+      1: [0, B],
+      2: [0, 1],
+      3: [2, B, 0, 1],
+      4: [2, 3, 0, 1],
+      5: [4, B, 2, 3, 0, 1],
+      6: [4, 5, 2, 3, 0, 1],
+    };
+    assert.equal(LIB_BLANK, BLANK);
+    for (let n = 1; n <= 6; n++) {
+      const pages = Array.from({ length: n }, (_, i) => i);
+      assert.deepEqual(computePageOrder(pages, true, false), lifoSingle[n], `LIFO single ${n}`);
+      assert.deepEqual(computePageOrder(pages, true, true), lifoDuplex[n], `LIFO duplex ${n}`);
+      assert.deepEqual(computePageOrder(pages, false, false), pages, `in order single ${n}`);
+      assert.deepEqual(computePageOrder(pages, false, true), n % 2 ? [...pages, B] : pages, `in order duplex ${n}`);
+      for (const reverse of [false, true]) for (const pairs of [false, true]) {
+        assert.deepEqual(libPageOrder(n, { reverse, pairs }), computePageOrder(pages, reverse, pairs), `lib = mirror (${n}, ${reverse}, ${pairs})`);
+      }
+    }
+  });
+
+  test('Duplex copies: each copy of an odd document starts on a new sheet', async () => {
+    const result = await fakePrint({
+      orderId: 'ORD-DUPLEX-COPIES', pageCount: 3, pageWidthPt: 595.28, pageHeightPt: 841.89,
+      dpi: 300, isColor: false, colorMode: 'bw', isDuplex: true, pageSizeName: 'iso_a4_210x297mm',
+      reverseOrder: false, scaling: 'fit', copies: 2,
+    });
+    assert.deepEqual(result.pages.map(p => p.originalPageIndex), [0, 1, 2, BLANK, 0, 1, 2, BLANK]);
+    assert.equal(result.pages[0].header.totalPages, 8);
+    const lifo = await fakePrint({
+      orderId: 'ORD-DUPLEX-COPIES', pageCount: 3, pageWidthPt: 595.28, pageHeightPt: 841.89,
+      dpi: 300, isColor: false, colorMode: 'bw', isDuplex: true, pageSizeName: 'iso_a4_210x297mm',
+      reverseOrder: true, scaling: 'fit', copies: 2,
+    });
+    assert.deepEqual(lifo.pages.map(p => p.originalPageIndex), [2, BLANK, 0, 1, 2, BLANK, 0, 1]);
+  });
+
+  test('Duplex mixed colour with LIFO: colour follows its sheet after reversal', async () => {
+    // 5 pages, colour on page 3 → sheets (1,2) (3,4) (5,blank); LIFO sends 5,blank,3,4,1,2
+    const result = await fakePrint({
+      orderId: 'ORD-DUPLEX-MIXED', pageCount: 5, pageWidthPt: 595.28, pageHeightPt: 841.89,
+      dpi: 300, isColor: true, colorMode: 'mixed', colorPages: [3], isDuplex: true,
+      pageSizeName: 'iso_a4_210x297mm', reverseOrder: true, scaling: 'fit',
+    });
+    assert.deepEqual(result.pages.map(p => p.originalPageIndex), [4, BLANK, 2, 3, 0, 1]);
+    assert.deepEqual(result.pages.map(p => p.header.colorSpace), [18, 18, 19, 19, 18, 18], 'Only the sheet with page 3 (pages 3 and 4) is colour');
+    // Page subset 2,3,4 duplex: sheets by position (2,3) (4,blank), not by document page parity
+    const subset = await fakePrint({
+      orderId: 'ORD-DUPLEX-MIXED', pageCount: 5, pageWidthPt: 595.28, pageHeightPt: 841.89,
+      dpi: 300, isColor: true, colorMode: 'mixed', colorPages: [4], isDuplex: true,
+      pageSizeName: 'iso_a4_210x297mm', reverseOrder: false, scaling: 'fit', pageNumbers: [2, 3, 4],
+    });
+    assert.deepEqual(subset.pages.map(p => p.originalPageIndex), [1, 2, 3, BLANK]);
+    assert.deepEqual(subset.pages.map(p => p.header.colorSpace), [18, 18, 19, 19]);
   });
 
   // ─── Multiple copies test ──────────────────────────────────────────

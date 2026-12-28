@@ -2,6 +2,7 @@
  * Starts and stops the background work for a signed-in phone: socket, job
  * list refreshes and the print station. Runs while the app is in the
  * foreground; when it returns to the foreground everything is refreshed.
+ * Push notifications (push.ts) cover the time the app is closed.
  */
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect } from 'react';
@@ -12,7 +13,8 @@ import { emitIncomingChatEvent, refreshConversations, resetChatStore } from './c
 import { installGlobalErrorHandler } from './errors';
 import { onJobsSynced, resetJobs, syncJobs } from './jobs';
 import { runStation } from './printStation';
-import { onSignedOut, restore, sessionStore } from './session';
+import { syncPushRegistration, unregisterPush, watchPushToken } from './push';
+import { onBeforeSignOut, onSignedOut, restore, sessionStore } from './session';
 import { settingsStore } from './settings';
 import { useStore } from './store';
 
@@ -84,7 +86,11 @@ function start() {
   });
   updateKeepAwake();
   syncStationService();
+  // Push reaches the partner when the app is closed; registered again after every sign-in
+  syncPushRegistration().catch(() => undefined);
+  const unwatchPush = watchPushToken();
   stop = () => {
+    unwatchPush();
     unsubSynced();
     unsubSettings();
     appState.remove();
@@ -108,6 +114,7 @@ export function useAppServices() {
     started = true;
     installGlobalErrorHandler();
     restore();
+    onBeforeSignOut(unregisterPush);
     onSignedOut(() => stop?.());
   }, []);
   useEffect(() => {
