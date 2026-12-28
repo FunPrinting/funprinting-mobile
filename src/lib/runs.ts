@@ -35,6 +35,34 @@ export function planRuns(input: { pageCount: number; colour: 'color' | 'bw' | 'm
   return sequence;
 }
 
+/**
+ * planRuns for pages laid out in another order (reversed for a face-up tray, padded with a
+ * blank). `slots[k]` is the 1-based document page at position k+1, or null for a blank.
+ * Colour follows the document page (colorPages stay on their pages after reversal); runs list
+ * positions. A blank takes the colour of the other side of its sheet.
+ */
+export function planSlotRuns(input: { slots: (number | null)[]; colour: 'color' | 'bw' | 'mixed'; colorPages?: number[]; pairs: boolean; copies: number }): Run[] {
+  const real = input.slots.filter((p): p is number => p !== null);
+  const count = Math.max(1, Math.floor(input.copies) || 1);
+  const all = input.slots.map((_, i) => i + 1);
+  if (input.colour !== 'mixed') return [{ pages: all, colour: input.colour === 'color' ? 'color' : 'bw', copies: count }];
+  const inColour = new Set((input.colorPages ?? []).filter((p) => Number.isInteger(p) && real.includes(p)));
+  if (inColour.size === 0) return [{ pages: all, colour: 'bw', copies: count }];
+  if (inColour.size === real.length) return [{ pages: all, colour: 'color', copies: count }];
+  const size = input.pairs ? 2 : 1;
+  const runs: { pages: number[]; colour: 'color' | 'bw' }[] = [];
+  for (let start = 0; start < all.length; start += size) {
+    const unit = all.slice(start, start + size);
+    const colour = unit.some((pos) => inColour.has(input.slots[pos - 1] as number)) ? 'color' : 'bw';
+    const last = runs[runs.length - 1];
+    if (last && last.colour === colour) last.pages.push(...unit);
+    else runs.push({ pages: unit, colour });
+  }
+  if (runs.length === 1) return [{ ...runs[0], copies: count }];
+  const sequence: Run[] = [];
+  for (let c = 0; c < count; c++) for (const r of runs) sequence.push({ pages: [...r.pages], colour: r.colour, copies: 1 });
+  return sequence;
+}
 /** True when the run is the whole document, so the file can be sent as it is. */
 export function isWholeFile(run: Run, pageCount: number) {
   return run.pages.length === pageCount && run.pages.every((p, i) => p === i + 1);
