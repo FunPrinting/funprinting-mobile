@@ -17,6 +17,24 @@ test('printerUrls accepts an IP, host:port/path and full URLs', () => {
   assert.throws(() => ipp.printerUrls('bad host!'));
 });
 
+test('printerUrls keeps encrypted addresses encrypted, unless told otherwise', () => {
+  assert.deepEqual(ipp.printerUrls('ipps://192.168.1.9/ipp/print'), { ipp: 'ipps://192.168.1.9:631/ipp/print', http: 'https://192.168.1.9:631/ipp/print' });
+  assert.equal(ipp.printerUrls('https://192.168.1.9:631/ipp/print').ipp, 'ipps://192.168.1.9:631/ipp/print');
+  assert.equal(ipp.printerUrls('ipp://192.168.1.9:631/ipp/print', { secure: true }).http, 'https://192.168.1.9:631/ipp/print');
+  assert.equal(ipp.printerUrls('ipps://192.168.1.9:631/ipp/print', { secure: false }).http, 'http://192.168.1.9:631/ipp/print');
+});
+
+test('printerUrls handles IPv6 with and without brackets', () => {
+  assert.equal(ipp.printerUrls('[fd00::5]:8631/ipp/print').http, 'http://[fd00::5]:8631/ipp/print');
+  assert.equal(ipp.printerUrls('fd00::5').ipp, 'ipp://[fd00::5]:631/ipp/print');
+});
+
+test('printerHostPort gives the certificate pin key parts', () => {
+  assert.deepEqual(ipp.printerHostPort('ipps://Printer.LOCAL/ipp/print'), { host: 'printer.local', port: 631 });
+  assert.deepEqual(ipp.printerHostPort('ipps://[FD00::5]:8631/ipp/print'), { host: 'fd00::5', port: 8631 });
+  assert.deepEqual(ipp.printerHostPort('192.168.1.9'), { host: '192.168.1.9', port: 631 });
+});
+
 test('encodeRequest writes header, operation group and end tag', () => {
   const bytes = ipp.printerAttributesRequest('ipp://h:631/ipp/print');
   assert.deepEqual([...bytes.subarray(0, 8)], [1, 1, 0, 0x0b, 0, 0, 0, 1]);

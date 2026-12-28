@@ -333,16 +333,37 @@ export function jobAttributesRequest(printerUri: string, jobId: number) {
   });
 }
 
-/** "192.168.1.20", "printer.local:631/ipp/print" or a full ipp:// URL → the URLs to use. */
-export function printerUrls(input: string): { ipp: string; http: string } {
+function splitAddress(input: string) {
   let s = input.trim();
   if (!s) throw new Error('Enter the printer address');
+  const secure = /^(ipps|https):\/\//i.test(s);
   s = s.replace(/^(ipps?|https?):\/\//i, '');
   const slash = s.indexOf('/');
-  const hostPort = slash === -1 ? s : s.slice(0, slash);
+  let hostPort = slash === -1 ? s : s.slice(0, slash);
   const path = slash === -1 ? '/ipp/print' : s.slice(slash) || '/ipp/print';
   if (!/^[A-Za-z0-9.\-[\]:]+$/.test(hostPort)) throw new Error('That does not look like a printer address');
-  const hasPort = /:\d+$/.test(hostPort) && !/^\[.*\]$/.test(hostPort);
-  const withPort = hasPort ? hostPort : `${hostPort}:631`;
-  return { ipp: `ipp://${withPort}${path}`, http: `http://${withPort}${path}` };
+  // A bare IPv6 address ("fd00::5") has no port: put it in brackets
+  if (!hostPort.startsWith('[') && (hostPort.match(/:/g) ?? []).length > 1) hostPort = `[${hostPort}]`;
+  const m = /^(\[[^\]]+\]|[^:]+)(?::(\d+))?$/.exec(hostPort);
+  if (!m) throw new Error('That does not look like a printer address');
+  const port = m[2] ? Number(m[2]) : 631;
+  return { secure, host: m[1], port, path };
+}
+
+/**
+ * "192.168.1.20", "printer.local:631/ipp/print" or a full ipp(s):// URL → the URLs to use:
+ * `ipp` is the printer-uri, `http` the URL the request goes to. ipps:// and https:// stay
+ * encrypted (ipps / https); `secure` overrides what the address says.
+ */
+export function printerUrls(input: string, opts: { secure?: boolean } = {}): { ipp: string; http: string } {
+  const a = splitAddress(input);
+  const secure = opts.secure ?? a.secure;
+  const where = `${a.host}:${a.port}${a.path}`;
+  return secure ? { ipp: `ipps://${where}`, http: `https://${where}` } : { ipp: `ipp://${where}`, http: `http://${where}` };
+}
+
+/** Host (no brackets, lower case) and port of a printer address: the key of its certificate pin. */
+export function printerHostPort(input: string): { host: string; port: number } {
+  const a = splitAddress(input);
+  return { host: a.host.replace(/^\[|\]$/g, '').toLowerCase(), port: a.port };
 }

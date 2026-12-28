@@ -15,8 +15,10 @@
 import { fetch as expoFetch } from 'expo/fetch';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
+import { Platform } from 'react-native';
 import { isAvailable, probePrinter, sendIpp, printRaster, getJobStatus } from '../../modules/printer-discovery';
 import * as ipp from './ipp';
+import { errorCode, isCertChanged, isUnsupported, toPrinterError, type Security } from './printerTrust';
 import type { Job, JobFile } from './jobLogic';
 import type { IppPrinter, PrinterEntry } from './printerModel';
 import { isWholeFile, planRuns } from './runs';
@@ -27,6 +29,8 @@ const JOB_WAIT_MS = 10 * 60_000;
 
 async function doFetch(url: string, body: Uint8Array<ArrayBuffer>, timeoutMs: number) {
   if (isAvailable) {
+    // The native client (pinned IPPS, bounded retries) decides; its errors are final. Sending
+    // the request again over fetch could print a job twice.
     try {
       const nativeRes = await sendIpp(url, body);
       if (nativeRes) {
@@ -37,32 +41,18 @@ async function doFetch(url: string, body: Uint8Array<ArrayBuffer>, timeoutMs: nu
           arrayBuffer: async () => nativeRes.bytes.buffer,
         };
       }
-    } catch {
-      // Fall through to expoFetch/fetch
+    } catch (err) {
+      if (!isUnsupported(err)) throw err;
+      // iOS: no native IPP client; use fetch below
     }
   }
-  try {
-    return await expoFetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/ipp', Accept: 'application/ipp' },
-      body,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (expoErr) {
-    if (typeof globalThis.fetch === 'function') {
-      try {
-        return await globalThis.fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/ipp', Accept: 'application/ipp' },
-          body: body as any,
-          signal: AbortSignal.timeout(timeoutMs),
-        });
-      } catch {
-        // Fall back to original error
-      }
-    }
-    throw expoErr;
-  }
+  // One attempt only (a second one could print the job twice)
+  return expoFetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/ipp', Accept: 'application/ipp' },
+    body,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
 }
 
 async function ippCall(httpUrl: string, body: Uint8Array<ArrayBuffer>, timeoutMs = IPP_TIMEOUT_MS) {
@@ -70,6 +60,9 @@ async function ippCall(httpUrl: string, body: Uint8Array<ArrayBuffer>, timeoutMs
   try {
     res = await doFetch(httpUrl, body, timeoutMs);
   } catch (err) {
+    const code = errorCode(err);
+    // Certificate changed, job maybe printed, ...: keep the native message and code
+    if (code && code !== 'PRINTER_UNREACHABLE') throw toPrinterError(err);
     const detail = err instanceof Error ? err.message : String(err);
     throw new Error(
       `Printer not reachable (${detail}). If a VPN or Private DNS is active on this phone, please turn it off or enable local network bypass to reach 192.168.x.x.`
@@ -85,33 +78,35 @@ async function ippCall(httpUrl: string, body: Uint8Array<ArrayBuffer>, timeoutMs
 }
 
 /** Reads the printer's name, state and capabilities (prints nothing). */
-export async function checkIppPrinter(address: string) {
-  // Proactive native probe: handles self-signed TLS certs and automatic 426 HTTP->HTTPS upgrade
+export async function checkIppPrinter(address: string): Promise<{
+  summary: { name: string; state: string; reasons: string[]; accepting: boolean };
+  caps: ipp.PrinterCaps;
+  uuid?: string;
+  urls: { ipp: string; http: string };
+  security: Security;
+  fingerprint?: string;
+}> {
+  // Native probe (Android): IPPS first with the certificate pinned on first use, plain IPP
+  // only for printers that never worked over IPPS. Its errors are final (e.g. CERT_CHANGED).
   if (isAvailable) {
+    let probed;
     try {
-      const probed = await probePrinter(address);
-      if (probed && probed.success) {
-        const summary = {
-          name: probed.name,
-          state: probed.state,
-          reasons: [],
-          accepting: probed.accepting,
-        };
-        const caps = {
-          formats: probed.formats,
-          sides: probed.sides,
-          colorModes: probed.colorModes,
-          media: probed.media,
-        };
-        const urls = ipp.printerUrls(probed.resolvedUrl);
-        return { summary, caps, uuid: probed.uuid, urls };
-      }
-    } catch {
-      // Fall through to manual candidate probing
+      probed = await probePrinter(address);
+    } catch (err) {
+      if (!isUnsupported(err)) throw toPrinterError(err);
+    }
+    if (probed && probed.success) {
+      const summary = { name: probed.name, state: probed.state, reasons: [], accepting: probed.accepting };
+      const caps = { formats: probed.formats, sides: probed.sides, colorModes: probed.colorModes, media: probed.media };
+      const security: Security = probed.security ?? (probed.useTls ? 'encrypted' : 'not-encrypted');
+      // resolvedUrl is https:// when the printer answered over IPPS: keep it encrypted
+      const urls = ipp.printerUrls(probed.resolvedUrl, { secure: security === 'encrypted' });
+      return { summary, caps, uuid: probed.uuid, urls, security, fingerprint: probed.fingerprint ?? undefined };
     }
   }
 
-  const urls = ipp.printerUrls(address);
+  // No native IPP client (iOS): plain IPP over fetch, which cannot check printer certificates
+  const urls = ipp.printerUrls(address, { secure: false });
 
   // Candidate paths to test: requested path first, followed by common printer endpoints
   const cleanHttp = urls.http.replace(/\/(ipp\/print|ipp\/printer|printers\/ipp)?\/?$/, '');
@@ -136,7 +131,7 @@ export async function checkIppPrinter(address: string) {
     try {
       const res = await ippCall(candidate.http, ipp.printerAttributesRequest(candidate.ipp), 5000);
       if (ipp.isSuccess(res.statusCode)) {
-        return { summary: ipp.printerSummary(res), caps: ipp.capsFrom(res), uuid: ipp.printerUuid(res), urls: candidate };
+        return { summary: ipp.printerSummary(res), caps: ipp.capsFrom(res), uuid: ipp.printerUuid(res), urls: candidate, security: 'not-encrypted' };
       }
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
@@ -192,6 +187,7 @@ async function waitForIppJob(urls: { ipp: string; http: string }, jobId: number,
         }
       } catch (nativeErr) {
         if (nativeErr instanceof Error && /cancelled|stopped/.test(nativeErr.message)) throw nativeErr;
+        if (isCertChanged(nativeErr)) throw toPrinterError(nativeErr);
         // Wi-Fi or query hiccup: continue waiting
         continue;
       }
@@ -222,62 +218,10 @@ async function waitForIppJob(urls: { ipp: string; http: string }, jobId: number,
  */
 export async function printFile(printer: PrinterEntry, file: File, opts: JobFile, jobName: string, onStatus: (s: string) => void) {
   if (printer.kind === 'ipp') {
-    const urls = ipp.printerUrls(printer.address);
-    const caps = { formats: printer.formats, sides: printer.sides, colorModes: printer.colorModes, media: printer.media };
-    const isRasterPrinter = !caps.formats.includes('application/pdf') && caps.formats.includes('image/pwg-raster');
-
-    if (isRasterPrinter && isAvailable) {
-      // Option A: In-App Direct Host (Native PWG Raster Engine)
-      // Send the entire file in one cohesive print job so all pages (color, mixed, or B&W)
-      // print continuously in order, without splitting into disjoint jobs that cause connection resets
-      onStatus('Sending to printer…');
-      const rasterRes = await printRaster(urls.http, file.uri, {
-        copies: opts.copies || 1,
-        sided: opts.sided,
-        color: opts.color,
-        colorPages: opts.colorPages,
-        pageSize: opts.pageSize,
-        dpi: (printer as IppPrinter).dpi || 300,
-        jobName,
-        reverseOrder: (printer as IppPrinter).reverseOrder !== false,
-        scaling: (printer as IppPrinter).scaling || 'fit',
-      });
-      if (rasterRes.jobId) {
-        await waitForIppJob(urls, rasterRes.jobId, onStatus);
-      }
-      return;
-    }
-
-    const { extractPages, pageCount } = await import('./pdfPages'); // loaded when first needed, not at start-up
-    const bytes = await file.bytes();
-    let pages = Math.max(1, opts.pages || 1);
     try {
-      pages = await pageCount(bytes);
-    } catch {
-      // keep the server's page count; the file is sent whole below
-    }
-    const runs = planRuns({ pageCount: pages, colour: opts.color ?? 'bw', colorPages: opts.colorPages, duplex: opts.sided === 'double', copies: opts.copies ?? 1 });
-
-    for (let i = 0; i < runs.length; i++) {
-      const run = runs[i];
-      const part = runs.length > 1 ? `part ${i + 1} of ${runs.length} (${run.colour === 'color' ? 'colour' : 'B&W'})` : '';
-      onStatus(part ? `Sending ${part}…` : 'Sending to printer…');
-
-      const data = isWholeFile(run, pages) ? bytes : await extractPages(bytes, run.pages);
-      const res = await ippCall(
-        urls.http,
-        ipp.printJobRequest({
-          printerUri: urls.ipp,
-          jobName: runs.length > 1 ? `${jobName} (${i + 1}/${runs.length})` : jobName,
-          format: 'application/pdf',
-          jobAttrs: ipp.jobAttributes({ copies: run.copies, sided: opts.sided, color: run.colour, pageSize: opts.pageSize }, caps),
-          data: data as Uint8Array<ArrayBuffer>,
-        }),
-        120_000
-      );
-      if (!ipp.isSuccess(res.statusCode)) throw new Error(`Printer refused the job: ${ipp.statusText(res.statusCode)}`);
-      const printerJobId = Number(res.groups.job?.['job-id']?.[0] ?? 0);
-      if (printerJobId) await waitForIppJob(urls, printerJobId, (s) => onStatus(part ? `${s} ${part}` : s));
+      await printIpp(printer, file, opts, jobName, onStatus);
+    } catch (err) {
+      throw toPrinterError(err);
     }
     return;
   }
@@ -288,6 +232,73 @@ export async function printFile(printer: PrinterEntry, file: File, opts: JobFile
   for (let i = 0; i < (printerUrl ? copies : 1); i++) {
     onStatus(copies > 1 && printerUrl ? `Printing copy ${i + 1} of ${copies}…` : 'Printing…');
     await Print.printAsync({ uri: file.uri, printerUrl });
+  }
+}
+
+/** The printer's transport URLs: encrypted (https) when it was set up over IPPS. */
+function urlsFor(printer: IppPrinter) {
+  // iOS has no native IPP client, and fetch cannot check a printer's self-signed certificate
+  return ipp.printerUrls(printer.address, Platform.OS === 'android' ? {} : { secure: false });
+}
+
+
+async function printIpp(printer: IppPrinter, file: File, opts: JobFile, jobName: string, onStatus: (s: string) => void) {
+  const urls = urlsFor(printer);
+  const caps = { formats: printer.formats, sides: printer.sides, colorModes: printer.colorModes, media: printer.media };
+  const isRasterPrinter = !caps.formats.includes('application/pdf') && caps.formats.includes('image/pwg-raster');
+
+  if (isRasterPrinter && isAvailable) {
+    // Option A: In-App Direct Host (Native PWG Raster Engine)
+    // Send the entire file in one cohesive print job so all pages (color, mixed, or B&W)
+    // print continuously in order, without splitting into disjoint jobs that cause connection resets
+    onStatus('Sending to printer…');
+    const rasterRes = await printRaster(urls.http, file.uri, {
+      copies: opts.copies || 1,
+      sided: opts.sided,
+      color: opts.color,
+      colorPages: opts.colorPages,
+      pageSize: opts.pageSize,
+      dpi: (printer as IppPrinter).dpi || 300,
+      jobName,
+      reverseOrder: (printer as IppPrinter).reverseOrder !== false,
+      scaling: (printer as IppPrinter).scaling || 'fit',
+    });
+    if (rasterRes.jobId) {
+      await waitForIppJob(urls, rasterRes.jobId, onStatus);
+    }
+    return;
+  }
+
+  const { extractPages, pageCount } = await import('./pdfPages'); // loaded when first needed, not at start-up
+  const bytes = await file.bytes();
+  let pages = Math.max(1, opts.pages || 1);
+  try {
+    pages = await pageCount(bytes);
+  } catch {
+    // keep the server's page count; the file is sent whole below
+  }
+  const runs = planRuns({ pageCount: pages, colour: opts.color ?? 'bw', colorPages: opts.colorPages, duplex: opts.sided === 'double', copies: opts.copies ?? 1 });
+
+  for (let i = 0; i < runs.length; i++) {
+    const run = runs[i];
+    const part = runs.length > 1 ? `part ${i + 1} of ${runs.length} (${run.colour === 'color' ? 'colour' : 'B&W'})` : '';
+    onStatus(part ? `Sending ${part}…` : 'Sending to printer…');
+
+    const data = isWholeFile(run, pages) ? bytes : await extractPages(bytes, run.pages);
+    const res = await ippCall(
+      urls.http,
+      ipp.printJobRequest({
+        printerUri: urls.ipp,
+        jobName: runs.length > 1 ? `${jobName} (${i + 1}/${runs.length})` : jobName,
+        format: 'application/pdf',
+        jobAttrs: ipp.jobAttributes({ copies: run.copies, sided: opts.sided, color: run.colour, pageSize: opts.pageSize }, caps),
+        data: data as Uint8Array<ArrayBuffer>,
+      }),
+      120_000
+    );
+    if (!ipp.isSuccess(res.statusCode)) throw new Error(`Printer refused the job: ${ipp.statusText(res.statusCode)}`);
+    const printerJobId = Number(res.groups.job?.['job-id']?.[0] ?? 0);
+    if (printerJobId) await waitForIppJob(urls, printerJobId, (s) => onStatus(part ? `${s} ${part}` : s));
   }
 }
 
@@ -321,7 +332,7 @@ export async function printOrderSummary(
   };
 
   if (printer.kind === 'ipp') {
-    const urls = ipp.printerUrls(printer.address);
+    const urls = urlsFor(printer);
     const caps = { formats: printer.formats, sides: printer.sides, colorModes: printer.colorModes, media: printer.media };
     const isRasterPrinter = !caps.formats.includes('application/pdf') && caps.formats.includes('image/pwg-raster');
 

@@ -10,11 +10,13 @@ export type FoundPrinter = {
   id: string;
   uuid?: string;
   name: string;
-  /** "ipp://192.168.1.9:631/ipp/print" (plain IPP; used for talking to the printer) */
+  /** "ipps://192.168.1.9:631/ipp/print" when it announces IPPS (preferred), else "ipp://…" */
   address?: string;
   addresses: string[];
   port: number;
-  /** Only IPPS was announced: the phone talks plain IPP on the local network, so it can't use it. */
+  /** It announces IPPS (encrypted IPP). */
+  secure: boolean;
+  /** Only IPPS was announced (no plain IPP). */
   secureOnly: boolean;
   announced: { color?: boolean; duplex?: boolean; pdf?: boolean };
 };
@@ -40,19 +42,21 @@ export function mergeFound(services: FoundService[]): FoundPrinter[] {
   }
   const out: FoundPrinter[] = [];
   for (const [key, g] of byKey) {
-    const svc = g.ipp ?? g.ipps!;
+    const svc = g.ipps ?? g.ipp!;
     const addresses = [...new Set([...(g.ipp?.addresses ?? []), ...(g.ipps?.addresses ?? [])])].filter((a) => !a.toLowerCase().startsWith('fe80:'));
     addresses.sort((a, b) => Number(!isIpv4(a)) - Number(!isIpv4(b)));
     const rp = (g.txt.rp ?? 'ipp/print').replace(/^\//, '');
     const host = addresses[0];
+    const where = host && (host.includes(':') ? `[${host}]` : host);
     const pdl = (g.txt.pdl ?? '').toLowerCase();
     out.push({
       id: key,
       uuid: cleanUuid(g.txt.uuid),
       name: g.txt.ty || g.name,
-      address: g.ipp && host ? `ipp://${host.includes(':') ? `[${host}]` : host}:${g.ipp.port}/${rp}` : undefined,
+      address: !where ? undefined : g.ipps ? `ipps://${where}:${g.ipps.port}/${rp}` : `ipp://${where}:${g.ipp!.port}/${rp}`,
       addresses,
       port: svc.port,
+      secure: Boolean(g.ipps),
       secureOnly: !g.ipp,
       announced: { color: tri(g.txt.color), duplex: tri(g.txt.duplex), pdf: pdl ? pdl.includes('application/pdf') : undefined },
     });

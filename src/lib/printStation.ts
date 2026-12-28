@@ -19,6 +19,7 @@ import { refindPrinter } from './findPrinters';
 import { clearDownloads, downloadJobFile, printFile, printOrderSummary } from './printers';
 import { api, deviceId, NotSignedInError } from './session';
 import { printerLabel, routerPrinter, type PrinterEntry } from './printerModel';
+import { isCertChanged, mayHavePrinted } from './printerTrust';
 import { choosePrinter } from './router';
 import { settingsStore } from './settings';
 import { readJson, writeJson } from './storage';
@@ -186,6 +187,9 @@ async function printCurrent() {
       } catch (err) {
         lastError = err instanceof Error ? err.message : String(err);
         failedOn.push(printer.id);
+        // The printer may already have this job (connection broke mid-send), or its certificate
+        // changed: sending it again automatically could print twice or to the wrong device
+        if (mayHavePrinted(err) || isCertChanged(err)) break;
         // The printer may have a new IP address (router restart): look for it by its own id and retry
         if (printer.kind === 'ipp' && /not reachable|failed to connect|connection refused|timed out|timeout|no route|unreachable|econnrefused|ehostunreach|enetunreach|connection reset/i.test(lastError)) {
           const moved = await refindPrinter(printer).catch(() => null);

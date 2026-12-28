@@ -13,3 +13,8 @@ android {
     versionName "1.0.0"
   }
 }
+
+dependencies {
+  // Plain JVM tests of IppPolicy (address classification, pins, retries): ./gradlew :printer-discovery:testDebugUnitTest
+  testImplementation 'junit:junit:4.13.2'
+}

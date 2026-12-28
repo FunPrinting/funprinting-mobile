@@ -25,6 +25,10 @@ export type IppPrinter = Base & {
   reverseOrder?: boolean;
   /** Page scaling mode: 'fit' (Fit Printable), 'shrink' (Shrink Oversized), 'none' (100% Actual Size), or 'fill' (Fit Paper). */
   scaling?: PageScaling;
+  /** How the phone talks to it, found when it was added: IPPS (TLS, certificate pinned) or plain IPP. */
+  security?: 'encrypted' | 'not-encrypted';
+  /** SHA-256 of its certificate when encrypted (the pin itself is kept natively). */
+  fingerprint?: string;
 };
 export type AirPrintPrinter = Base & { kind: 'airprint'; url: string };
 export type DialogPrinter = Base & { kind: 'dialog' };
