@@ -21,7 +21,8 @@ import * as ipp from './ipp';
 import { errorCode, isCertChanged, isUnsupported, toPrinterError, type Security } from './printerTrust';
 import type { Job, JobFile } from './jobLogic';
 import type { IppPrinter, PrinterEntry } from './printerModel';
-import { isWholeFile, planRuns } from './runs';
+import { isWholeFile, planSlotRuns } from './runs';
+import { BLANK, isNaturalOrder, pageOrder, reverseOrderFor, usesSheetPairs } from './stackOrder';
 import { renderOrderSummaryPdf } from './summary';
 
 const IPP_TIMEOUT_MS = 30_000;
@@ -246,7 +247,6 @@ async function printIpp(printer: IppPrinter, file: File, opts: JobFile, jobName:
   const urls = urlsFor(printer);
   const caps = { formats: printer.formats, sides: printer.sides, colorModes: printer.colorModes, media: printer.media };
   const isRasterPrinter = !caps.formats.includes('application/pdf') && caps.formats.includes('image/pwg-raster');
-
   if (isRasterPrinter && isAvailable) {
     // Option A: In-App Direct Host (Native PWG Raster Engine)
     // Send the entire file in one cohesive print job so all pages (color, mixed, or B&W)
@@ -254,37 +254,41 @@ async function printIpp(printer: IppPrinter, file: File, opts: JobFile, jobName:
     onStatus('Sending to printer…');
     const rasterRes = await printRaster(urls.http, file.uri, {
       copies: opts.copies || 1,
-      sided: opts.sided,
+      // Sheet-pair order (and sides=two-sided) only on a printer that reports two-sided printing
+      sided: usesSheetPairs(opts.sided, printer) ? 'double' : 'single',
       color: opts.color,
       colorPages: opts.colorPages,
       pageSize: opts.pageSize,
-      dpi: (printer as IppPrinter).dpi || 300,
+      dpi: printer.dpi || 300,
       jobName,
-      reverseOrder: (printer as IppPrinter).reverseOrder !== false,
-      scaling: (printer as IppPrinter).scaling || 'fit',
+      reverseOrder: reverseOrderFor(printer).value,
+      scaling: printer.scaling || 'fit',
     });
     if (rasterRes.jobId) {
       await waitForIppJob(urls, rasterRes.jobId, onStatus);
     }
     return;
   }
-
-  const { extractPages, pageCount } = await import('./pdfPages'); // loaded when first needed, not at start-up
-  const bytes = await file.bytes();
+  const { extractPages, layoutPages, pageCount } = await import('./pdfPages'); // loaded when first needed, not at start-up
+  const original = await file.bytes();
   let pages = Math.max(1, opts.pages || 1);
+  let readable = true;
   try {
-    pages = await pageCount(bytes);
+    pages = await pageCount(original);
   } catch {
-    // keep the server's page count; the file is sent whole below
+    readable = false; // keep the server's page count; the file is sent whole below
   }
-  const runs = planRuns({ pageCount: pages, colour: opts.color ?? 'bw', colorPages: opts.colorPages, duplex: opts.sided === 'double', copies: opts.copies ?? 1 });
-
+  // Same page order as the raster path (src/lib/stackOrder.ts): last page first for face-up trays,
+  // sheet pairs with a blank back only when the printer duplexes
+  const pairs = usesSheetPairs(opts.sided, printer);
+  const order = readable ? pageOrder(pages, { reverse: reverseOrderFor(printer).value, pairs }) : pageOrder(pages);
+  const bytes = isNaturalOrder(order) ? original : await layoutPages(original, order);
+  const runs = planSlotRuns({ slots: order.map((i) => (i === BLANK ? null : i + 1)), colour: opts.color ?? 'bw', colorPages: opts.colorPages, pairs, copies: opts.copies ?? 1 });
   for (let i = 0; i < runs.length; i++) {
     const run = runs[i];
     const part = runs.length > 1 ? `part ${i + 1} of ${runs.length} (${run.colour === 'color' ? 'colour' : 'B&W'})` : '';
     onStatus(part ? `Sending ${part}…` : 'Sending to printer…');
-
-    const data = isWholeFile(run, pages) ? bytes : await extractPages(bytes, run.pages);
+    const data = isWholeFile(run, order.length) ? bytes : await extractPages(bytes, run.pages);
     const res = await ippCall(
       urls.http,
       ipp.printJobRequest({

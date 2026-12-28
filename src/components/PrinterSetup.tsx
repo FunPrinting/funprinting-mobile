@@ -16,9 +16,12 @@ import { chooseAirPrintPrinter, checkIppPrinter, printFile } from '@/lib/printer
 import { CERT_CHANGED_MESSAGE, isCertChanged, securityLabel, securityOf, shortFingerprint } from '@/lib/printerTrust';
 import type { IppPrinter, PrinterEntry } from '@/lib/printerModel';
 import { changePrinterDpi, changePrinterReverseOrder, changePrinterScaling, preferForBw, removePrinter, savePrinter, settingsStore, switchPrinter } from '@/lib/settings';
+import { reverseOrderFor } from '@/lib/stackOrder';
 import { useStore } from '@/lib/store';
 import { space } from '@/theme';
 
+/** Why the LIFO switch is on or off. */
+const REVERSE_SOURCE = { shop: 'Set by you.', printer: 'Default: reported by the printer.', type: 'Default for this type of printer.', default: 'Default.' } as const;
 type Message = { tone: 'success' | 'danger' | 'info'; title: string; text?: string };
 
 function abilities(p: PrinterEntry): string {
@@ -26,7 +29,7 @@ function abilities(p: PrinterEntry): string {
   if (p.kind === 'airprint') return 'AirPrint · uses the printer\'s own settings';
   const isRaster = !p.formats.includes('application/pdf') && p.formats.includes('image/pwg-raster');
   const dpiText = p.kind === 'ipp' ? `${p.dpi || 300} DPI` : '';
-  const orderText = p.kind === 'ipp' && p.reverseOrder === false ? '1→N' : 'LIFO';
+  const orderText = reverseOrderFor(p).value ? 'LIFO' : '1→N';
   const scaleText =
     p.kind === 'ipp'
       ? p.scaling === 'none'
@@ -267,13 +270,15 @@ export default function PrinterSetup() {
                     ]}
                     onChange={(v) => changePrinterScaling(p.id, v)}
                   />
-                  <SwitchRow
-                    title="LIFO stack order (Page N to 1)"
-                    subtitle="Prints last page first so Page 1 lands on top of face-up output trays"
-                    value={p.reverseOrder !== false}
-                    onValueChange={(on) => changePrinterReverseOrder(p.id, on)}
-                  />
                 </View>
+              ) : null}
+              {p.kind === 'ipp' ? (
+                <SwitchRow
+                  title="LIFO stack order (Page N to 1)"
+                  subtitle={`For face-up trays (most inkjets): Page 1 and the order summary land on top. Off for face-down trays (most lasers). ${REVERSE_SOURCE[reverseOrderFor(p).source]}`}
+                  value={reverseOrderFor(p).value}
+                  onValueChange={(on) => changePrinterReverseOrder(p.id, on)}
+                />
               ) : null}
             </View>
           ))}
