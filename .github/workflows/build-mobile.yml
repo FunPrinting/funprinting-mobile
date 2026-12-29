@@ -179,7 +179,12 @@ jobs:
         working-directory: ./android
         run: |
           ccache --zero-stats || true
-          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --build-cache --parallel
+          # The template's 512 MB Metaspace runs out when expo-updates' KSP and release lint run together.
+          # Release lint (lintVital*) is skipped: lint runs in verify.yml, and it doubled the build time here.
+          ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --build-cache --parallel \
+            -Dorg.gradle.jvmargs="-Xmx6g -XX:MaxMetaspaceSize=2g -XX:+HeapDumpOnOutOfMemoryError" \
+            -Pkotlin.daemon.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=1g" \
+            -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease
           ccache --show-stats | head -12 || true
       - name: Rename to ${{ env.APK_NAME }}
         run: mv android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
