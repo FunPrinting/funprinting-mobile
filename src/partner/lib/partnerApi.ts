@@ -20,7 +20,8 @@ export type Shop = {
   _id: string;
   name: string;
   code?: string;
-  address?: string;
+  /** The server sends an object ({ street, city, state, zipCode }); older servers a string. */
+  address?: ShopAddress | string | null;
   isActive?: boolean;
   qrUrl?: string;
   effectiveServices?: unknown;
@@ -116,4 +117,17 @@ export function activeShops(shops: Shop[]): Shop[] {
 export function shouldAskShop(shops: Shop[], shopId: string | null | undefined): boolean {
   const active = activeShops(shops);
   return active.length > 1 && !active.some((s) => s._id === shopId);
+}
+
+export type ShopAddress = { street?: string; city?: string; state?: string; zipCode?: string };
+
+/** One line for a shop's address; never an object (React Native crashes rendering an object as text). */
+export function shopAddressLine(address: Shop['address']): string {
+  if (!address) return '';
+  if (typeof address === 'string') return address.trim();
+  if (typeof address !== 'object') return '';
+  return [address.street, address.city, address.state, address.zipCode]
+    .map((v) => (typeof v === 'string' ? v.trim() : ''))
+    .filter(Boolean)
+    .join(', ');
 }

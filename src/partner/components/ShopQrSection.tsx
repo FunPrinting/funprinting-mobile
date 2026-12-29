@@ -2,7 +2,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Share, Text, View } from 'react-native';
 import { Button, Card, Pill, Section } from '@/shared/components/ui';
-import type { PosterSize, Shop } from '@/partner/lib/partnerApi';
+import { shopAddressLine, type PosterSize, type Shop } from '@/partner/lib/partnerApi';
 import { partnerApi, printShopPoster } from '@/partner/lib/partnerClient';
 import { space, type, useTheme } from '@/shared/theme';
 
@@ -60,7 +60,7 @@ export function ShopQrSection() {
             {shop.code ? <Pill label={shop.code} tone="info" /> : null}
             {shop.isActive === false ? <Pill label="Inactive" tone="neutral" /> : null}
           </View>
-          {shop.address ? <Text style={[type.footnote, { color: colors.textTertiary }]}>{shop.address}</Text> : null}
+          {shopAddressLine(shop.address) ? <Text style={[type.footnote, { color: colors.textTertiary }]}>{shopAddressLine(shop.address)}</Text> : null}
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             <Button title="QR poster" icon={{ ios: 'qrcode', android: 'qr_code' }} onPress={() => choosePoster(shop)} loading={busy === shop._id} style={{ flex: 1 }} />
             {shop.qrUrl ? <Button title="Share link" variant="secondary" icon={{ ios: 'square.and.arrow.up', android: 'share' }} onPress={() => share(shop)} style={{ flex: 1 }} /> : null}
