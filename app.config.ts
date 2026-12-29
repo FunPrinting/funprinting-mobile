@@ -8,6 +8,7 @@
  * the native printer-discovery module) and in-app APK updates (REQUEST_INSTALL_PACKAGES) are in the Partner app only.
  * The settings per variant are copied 1:1 from the former customer-mobile and partner-mobile app.json files.
  */
+import { existsSync } from "node:fs";
 import type { ConfigContext, ExpoConfig } from "expo/config";
 
 export type Variant = "customer" | "partner";
@@ -50,6 +51,29 @@ function icons(v: Variant) {
   };
 }
 
+/**
+ * Over-the-air JavaScript updates from our own server (FunPrinting-Web /api/ota/manifest, docs/OTA.md there;
+ * files on GitHub Releases of this repo). Same setup as CampusFleet: the app checks on launch, downloads in the
+ * background and runs the new code on the next launch (or now, from the "Restart" banner).
+ * Runtime version = native fingerprint (fingerprint.config.js), so an update only reaches APKs it matches.
+ * Code signing turns on when certs/certificate.pem exists (then unsigned updates are refused); none exists yet.
+ */
+export const UPDATES_HOST = "https://funprintingstore.vercel.app";
+function withUpdates(cfg: ExpoConfig, v: Variant): ExpoConfig {
+  const cert = "./certs/certificate.pem";
+  const signed = existsSync(cert);
+  return {
+    ...cfg,
+    runtimeVersion: { policy: "fingerprint" },
+    updates: {
+      url: `${UPDATES_HOST}/api/ota/manifest?app=${v}`,
+      enabled: true,
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
+      ...(signed ? { codeSigningCertificate: cert, codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" } } : {}),
+    },
+  };
+}
 /** Former customer-mobile/app.json. */
 function customer(): ExpoConfig {
   const base = shared();
@@ -102,6 +126,8 @@ function customer(): ExpoConfig {
       ...base.android,
       package: "com.funprinting.customer",
       adaptiveIcon,
+      // Installs its own new APK (in-app updater, src/shared/updates); the app is sideloaded from GitHub Releases.
+      permissions: ["REQUEST_INSTALL_PACKAGES"],
       blockedPermissions: ["android.permission.RECORD_AUDIO"],
       intentFilters: [
         {
@@ -173,4 +199,4 @@ function partner(): ExpoConfig {
   };
 }
 
-export default (_ctx: ConfigContext): ExpoConfig => (variant === "partner" ? partner() : customer());
+export default (_ctx: ConfigContext): ExpoConfig => withUpdates(variant === "partner" ? partner() : customer(), variant);

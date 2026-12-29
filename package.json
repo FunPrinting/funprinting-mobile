@@ -37,6 +37,7 @@
     "expo-secure-store": "~57.0.4",
     "expo-status-bar": "~57.0.1",
     "expo-symbols": "~57.0.3",
+    "expo-updates": "~57.0.29",
     "expo-web-browser": "~57.0.3",
     "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4",

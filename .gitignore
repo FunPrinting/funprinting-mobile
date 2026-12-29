@@ -29,6 +29,9 @@ yarn-error.*
 # macOS
 .DS_Store
 *.pem
+# OTA code-signing certificate is public (app config); its private key never enters the repo
+!certs/certificate.pem
+keys/
 
 # local env files
 .env*.local

@@ -19,6 +19,8 @@ type Config = {
   version: string;
   plugins: Plugin[];
   extra?: { appVariant?: string };
+  runtimeVersion?: unknown;
+  updates?: { url?: string; enabled?: boolean; checkAutomatically?: string; fallbackToCacheTimeout?: number; codeSigningCertificate?: string };
   ios: { bundleIdentifier: string; infoPlist?: Record<string, unknown>; associatedDomains?: string[] };
   android: { package: string; versionCode: number; permissions?: string[]; blockedPermissions?: string[]; intentFilters?: unknown[] };
 };
@@ -53,7 +55,7 @@ test('customer: identity and router root', { timeout: 120_000 }, async () => {
   assert.equal(c.android.intentFilters?.length, 1);
 });
 
-test('customer: camera and photos, no printer or install permissions, printer-discovery not linked', { timeout: 120_000 }, async () => {
+test('customer: camera and photos, installs its own APK updates, no printer permissions, printer-discovery not linked', { timeout: 120_000 }, async () => {
   const [c] = await configs;
   const names = pluginNames(c);
   for (const p of ['expo-camera', 'expo-image-picker', 'expo-location', 'expo-notifications', '@maplibre/maplibre-react-native'])
@@ -61,8 +63,9 @@ test('customer: camera and photos, no printer or install permissions, printer-di
   assert.ok(!names.includes('expo-build-properties'), 'customer must not allow cleartext traffic');
   assert.deepEqual(pluginOptions(c, './plugins/withAutolinkingExclude'), { exclude: ['printer-discovery'] });
   const perms = permissions(c);
-  for (const p of ['REQUEST_INSTALL_PACKAGES', 'FOREGROUND_SERVICE', 'CHANGE_WIFI_MULTICAST_STATE', 'RECORD_AUDIO'])
+  for (const p of ['FOREGROUND_SERVICE', 'CHANGE_WIFI_MULTICAST_STATE', 'RECORD_AUDIO'])
     assert.ok(!perms.includes(p), `customer must not ask for ${p}`);
+  assert.ok(perms.includes('REQUEST_INSTALL_PACKAGES'), 'customer installs its own APK updates');
   assert.ok(perms.includes('CAMERA'));
   assert.deepEqual(c.android.blockedPermissions, ['android.permission.RECORD_AUDIO']);
   assert.equal(c.ios.infoPlist?.NSLocalNetworkUsageDescription, undefined);
@@ -97,4 +100,26 @@ test('both apps share one version', { timeout: 120_000 }, async () => {
   const [c, p] = await configs;
   assert.equal(c.version, p.version);
   assert.equal(c.android.versionCode, p.android.versionCode);
+});
+
+test('both apps get OTA updates from their own manifest URL, runtime = native fingerprint', { timeout: 120_000 }, async () => {
+  const [c, p] = await configs;
+  for (const [cfg, app] of [[c, 'customer'], [p, 'partner']] as const) {
+    assert.deepEqual(cfg.runtimeVersion, { policy: 'fingerprint' });
+    assert.equal(cfg.updates?.url, `https://funprintingstore.vercel.app/api/ota/manifest?app=${app}`);
+    assert.equal(cfg.updates?.enabled, true);
+    assert.equal(cfg.updates?.checkAutomatically, 'ON_LOAD');
+    assert.equal(cfg.updates?.fallbackToCacheTimeout, 0);
+  }
+});
+
+test('version and versionCode come from APP_VERSION / APP_VERSION_CODE', { timeout: 120_000 }, async () => {
+  const { stdout } = await run('npx', ['expo', 'config', '--type', 'public', '--json'], {
+    cwd: root,
+    env: { ...process.env, APP_VARIANT: 'partner', APP_VERSION: '2.0.57', APP_VERSION_CODE: '200057', EXPO_NO_TELEMETRY: '1' },
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  const cfg = JSON.parse(stdout) as Config;
+  assert.equal(cfg.version, '2.0.57');
+  assert.equal(cfg.android.versionCode, 200057);
 });
