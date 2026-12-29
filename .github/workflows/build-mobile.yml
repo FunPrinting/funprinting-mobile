@@ -190,11 +190,14 @@ jobs:
         run: mv android/app/build/outputs/apk/release/app-release.apk "$APK_NAME"
       - name: Check the APK (runtime, version, signer)
         run: |
-          embedded=$(unzip -p "$APK_NAME" assets/fingerprint 2>/dev/null || true)
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          # expo-updates puts the runtime version in AndroidManifest.xml as the
+          # expo.modules.updates.EXPO_RUNTIME_VERSION meta-data (with the fingerprint policy, the hash).
+          embedded=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$APK_NAME" \
+            | grep -A2 'expo.modules.updates.EXPO_RUNTIME_VERSION' | grep -oE '"[0-9a-f]{40}"' | tr -d '"' | head -1 || true)
           want=$(tr -d '[:space:]' < "runtime-$APP_VARIANT.txt")
           echo "embedded runtime: ${embedded:-missing}, runtime file: $want"
           [ "$embedded" = "$want" ] || { echo "::error::The APK's runtime version does not match runtime-$APP_VARIANT.txt"; exit 1; }
-          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           "$tools/aapt2" dump badging "$APK_NAME" | head -1
           "$tools/aapt2" dump badging "$APK_NAME" | head -1 | grep -q "versionName='$APP_VERSION'"
           signer=$("$tools/apksigner" verify --print-certs "$APK_NAME" | grep -m1 'SHA-256 digest' | awk '{print $NF}')
