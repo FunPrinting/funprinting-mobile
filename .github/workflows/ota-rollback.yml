@@ -1,0 +1,34 @@
+name: Roll back OTA update
+# Disables one over-the-air update in index.json (prerelease ota-index). Within about a minute (server cache)
+# phones running it go back to their APK's own code on the next launch, then get the newest enabled update for their
+# APK, if any (FunPrinting-Web docs/OTA.md, "Rollback"). To re-enable, edit index.json and upload it with --clobber.
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Which app
+        type: choice
+        options: [customer, partner]
+      update:
+        description: 'Update id (full, or its first 8+ characters; shown in Settings and the run summary) or "latest" = the newest enabled one'
+        type: string
+        default: latest
+permissions:
+  contents: write
+concurrency:
+  group: ota-index
+  cancel-in-progress: false
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APP: ${{ inputs.app }}
+      UPDATE: ${{ inputs.update }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh release download ota-index --repo "${{ github.repository }}" --pattern index.json --dir .
+          node scripts/ota-index.mjs rollback index.json "$APP" "${UPDATE:-latest}" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh release upload ota-index index.json --clobber --repo "${{ github.repository }}"
