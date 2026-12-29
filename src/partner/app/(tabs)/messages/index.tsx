@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Banner, Body, Button, Card, EmptyState, Field, Pill, Screen, Section } from '@/components/ui';
+import { Banner, Body, Button, Card, EmptyState, Field, Pill, Screen, Section } from '@/shared/components/ui';
 import {
   codOrderAction,
   fetchThreadMessages,
@@ -25,9 +25,9 @@ import {
   type BroadcastItem,
   type ChatMsg,
   type PartnerConversation,
-} from '@/lib/chat';
-import { setOpenConversation } from '@/lib/push';
-import { radius, space, TOUCH, type, useTheme } from '@/theme';
+} from '@/partner/lib/chat';
+import { setOpenConversation } from '@/partner/lib/push';
+import { radius, space, TOUCH, type, useTheme } from '@/shared/theme';
 
 type TabMode = 'inbox' | 'broadcast';
 

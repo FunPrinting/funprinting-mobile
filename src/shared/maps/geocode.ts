@@ -5,7 +5,7 @@
  * - GET /api/geo/geocode?q=         { success, results: [{ label, lat, lng, address: { street, city, state, zipCode } }] }
  * - GET /api/geo/reverse-geocode?lat=&lng=  { success, result: { label, lat, lng, address } | null }
  */
-import type { ApiCall } from './partnerApi.ts';
+import type { ApiCall } from '../api.ts';
 
 export type GeoAddress = { street?: string; city?: string; state?: string; zipCode?: string };
 export type GeoResult = { label: string; lat: number; lng: number; address: GeoAddress };

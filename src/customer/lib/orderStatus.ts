@@ -1,5 +1,5 @@
 /** Order status words, timeline and what the customer may do (pure). */
-import type { Tone } from '../theme';
+import type { Tone } from '../../shared/theme';
 
 type OrderLike = {
   status: string;

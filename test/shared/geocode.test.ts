@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { geocodePath, makeGeoApi, parseGeocodeResponse, parseReverseResponse, reverseGeocodePath } from '../src/lib/geocode.ts';
-import type { ApiCall } from '../src/lib/partnerApi.ts';
+import { geocodePath, makeGeoApi, parseGeocodeResponse, parseReverseResponse, reverseGeocodePath } from '../../src/shared/maps/geocode.ts';
+import type { ApiCall } from '../../src/partner/lib/partnerApi.ts';
 
 test('geocodePath trims, collapses spaces and encodes the query', () => {
   assert.equal(geocodePath('  MG Road,  Bengaluru '), '/api/geo/geocode?q=MG%20Road%2C%20Bengaluru');

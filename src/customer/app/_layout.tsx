@@ -3,11 +3,11 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { useNotificationRouting } from '@/lib/notificationRouting';
-import { startPushSync } from '@/lib/push';
-import { restore, sessionStore } from '@/lib/session';
-import { useStore } from '@/lib/store';
-import { useTheme } from '@/theme';
+import { useNotificationRouting } from '@/customer/lib/notificationRouting';
+import { startPushSync } from '@/customer/lib/push';
+import { restore, sessionStore } from '@/customer/lib/session';
+import { useStore } from '@/shared/store';
+import { useTheme } from '@/shared/theme';
 
 let restored = false;
 

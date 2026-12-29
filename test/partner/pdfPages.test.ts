@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
-import { extractPages, pageCount } from '../src/lib/pdfPages.ts';
+import { extractPages, pageCount } from '../../src/partner/lib/pdfPages.ts';
 
 async function make(n: number) {
   const doc = await PDFDocument.create();

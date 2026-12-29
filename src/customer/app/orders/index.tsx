@@ -1,15 +1,15 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { ErrorBanner, SignInGate } from '@/components/controls';
-import { Card, EmptyState, Pill, Screen } from '@/components/ui';
-import { formatRupees } from '@/lib/checkout';
-import { getOrders, type Order } from '@/lib/data';
-import { apiError, errorMessage } from '@/lib/errors';
-import { orderTitle, STATUS_LABEL, statusTone } from '@/lib/orderStatus';
-import { sessionStore } from '@/lib/session';
-import { useStore } from '@/lib/store';
-import { space, type, useTheme } from '@/theme';
+import { ErrorBanner, SignInGate } from '@/customer/components/controls';
+import { Card, EmptyState, Pill, Screen } from '@/shared/components/ui';
+import { formatRupees } from '@/customer/lib/checkout';
+import { getOrders, type Order } from '@/customer/lib/data';
+import { apiError, errorMessage } from '@/customer/lib/errors';
+import { orderTitle, STATUS_LABEL, statusTone } from '@/customer/lib/orderStatus';
+import { sessionStore } from '@/customer/lib/session';
+import { useStore } from '@/shared/store';
+import { space, type, useTheme } from '@/shared/theme';
 
 export default function OrdersScreen() {
   const { colors } = useTheme();

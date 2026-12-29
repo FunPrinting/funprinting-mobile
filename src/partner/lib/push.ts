@@ -21,7 +21,7 @@ import { hostsOf, notificationTarget, parseNotificationData, shouldPresentInFore
 import { CHANNELS, makePushApi, normalizePushPrefs, type PushPrefs } from './pushApi';
 import { api } from './session';
 import { readJson, writeJson } from './storage';
-import { createStore } from './store';
+import { createStore } from '../../shared/store';
 
 type Saved = { enabled: boolean; prefs: PushPrefs; token?: string; promptDismissed?: boolean };
 const FILE = 'push';

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeFound, relocate, type FoundService } from '../src/lib/discovery.ts';
+import { mergeFound, relocate, type FoundService } from '../../src/partner/lib/discovery.ts';
 
 const txt = { ty: 'EPSON L3250 Series', UUID: 'CFE92100-67C4-11D4-A45F-D4808B1C0BA2', rp: 'ipp/print', Color: 'T', Duplex: 'F', pdl: 'image/pwg-raster,application/vnd.epson.escpr' };
 const ipp: FoundService = { name: 'EPSON L3250 Series', type: 'ipp', port: 631, addresses: ['192.168.1.9', 'fe80::1'], txt };

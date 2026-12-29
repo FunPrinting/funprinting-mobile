@@ -11,7 +11,7 @@
  * - After a failure, waits 2 minutes before taking another job.
  */
 import { Alert, AppState, Platform } from 'react-native';
-import { startStationService } from '../../modules/printer-discovery';
+import { startStationService } from '../../../modules/printer-discovery';
 import { reportError } from './errors';
 import { cannotPrintJob, filesAlreadyDone, nextJob, type Job } from './jobLogic';
 import { jobsStore, syncJobs } from './jobs';
@@ -24,7 +24,7 @@ import { isCertChanged, mayHavePrinted } from './printerTrust';
 import { choosePrinter } from './router';
 import { settingsStore } from './settings';
 import { readJson, writeJson } from './storage';
-import { createStore } from './store';
+import { createStore } from '../../shared/store';
 
 const HEARTBEAT_MS = 2 * 60_000;
 const COOLDOWN_MS = 2 * 60_000;

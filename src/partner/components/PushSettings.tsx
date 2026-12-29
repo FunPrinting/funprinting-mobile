@@ -6,10 +6,10 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { Alert, View } from 'react-native';
-import { Banner, Button, Card, Row, Section, SwitchRow } from '@/components/ui';
-import { dismissPushPrompt, enablePush, openNotificationSettings, pushStore, pushUnavailableReason, refreshPermission, setPushPrefs } from '@/lib/push';
-import { useStore } from '@/lib/store';
-import { space } from '@/theme';
+import { Banner, Button, Card, Row, Section, SwitchRow } from '@/shared/components/ui';
+import { dismissPushPrompt, enablePush, openNotificationSettings, pushStore, pushUnavailableReason, refreshPermission, setPushPrefs } from '@/partner/lib/push';
+import { useStore } from '@/shared/store';
+import { space } from '@/shared/theme';
 
 const WHY = 'Get a notification for new orders and customer messages when this app is closed. Your print station keeps working as before while the app is open.';
 

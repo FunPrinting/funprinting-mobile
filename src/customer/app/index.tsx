@@ -2,15 +2,15 @@ import * as Location from 'expo-location';
 import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Chip, ErrorBanner } from '@/components/controls';
-import { ShopsMap } from '@/components/maps/ShopsMap';
-import { Body, Button, Card, Field, Icon, Row, Screen, Section } from '@/components/ui';
-import { WEB_HOSTS } from '@/lib/config';
-import { getNearby, type NearbyShop } from '@/lib/data';
-import { apiError, errorMessage } from '@/lib/errors';
-import { formatDistance, shopMarkers, type LatLng } from '@/lib/geo';
-import { parseShopCode } from '@/lib/links';
-import { radius, space, type, useTheme } from '@/theme';
+import { Chip, ErrorBanner } from '@/customer/components/controls';
+import { ShopsMap } from '@/customer/components/maps/ShopsMap';
+import { Body, Button, Card, Field, Icon, Row, Screen, Section } from '@/shared/components/ui';
+import { WEB_HOSTS } from '@/shared/config';
+import { getNearby, type NearbyShop } from '@/customer/lib/data';
+import { apiError, errorMessage } from '@/customer/lib/errors';
+import { formatDistance, shopMarkers, type LatLng } from '@/customer/lib/geo';
+import { parseShopCode } from '@/customer/lib/links';
+import { radius, space, type, useTheme } from '@/shared/theme';
 
 type Nearby = { state: 'idle' | 'asking' | 'denied' | 'loading' | 'done' | 'error'; shops: NearbyShop[]; at?: LatLng; error?: string };
 

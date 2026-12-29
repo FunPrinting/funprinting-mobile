@@ -1,13 +1,13 @@
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActionSheetIOS, Alert, Platform, Pressable, Text, View } from 'react-native';
-import { Banner, Button, Card, EmptyState, Pill, Screen } from '@/components/ui';
-import { HandoverCodeModal } from '@/components/HandoverCodeModal';
-import { JobTools } from '@/components/JobTools';
-import { codOrderAction } from '@/lib/chat';
-import { canBookCourier, fulfilmentLabel, fulfilmentOf, needsCashCollection, needsShopAction, nextStatuses, partnerShare, STATUS_LABEL, troubleText } from '@/lib/jobLogic';
-import { api } from '@/lib/session';
-import { space, type, useTheme, type Tone } from '@/theme';
+import { Banner, Button, Card, EmptyState, Pill, Screen } from '@/shared/components/ui';
+import { HandoverCodeModal } from '@/partner/components/HandoverCodeModal';
+import { JobTools } from '@/partner/components/JobTools';
+import { codOrderAction } from '@/partner/lib/chat';
+import { canBookCourier, fulfilmentLabel, fulfilmentOf, needsCashCollection, needsShopAction, nextStatuses, partnerShare, STATUS_LABEL, troubleText } from '@/partner/lib/jobLogic';
+import { api } from '@/partner/lib/session';
+import { space, type, useTheme, type Tone } from '@/shared/theme';
 
 type Order = {
   orderId: string;

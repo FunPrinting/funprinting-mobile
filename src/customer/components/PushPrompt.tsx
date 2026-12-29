@@ -4,10 +4,10 @@
  */
 import { useEffect } from 'react';
 import { Linking } from 'react-native';
-import { Banner, Body, Button, Card, Row } from '@/components/ui';
-import { dismissPushPrompt, enablePush, PUSH_WHY, pushStore, refreshPushState, shouldOfferPush } from '@/lib/push';
-import { useStore } from '@/lib/store';
-import { space } from '@/theme';
+import { Banner, Body, Button, Card, Row } from '@/shared/components/ui';
+import { dismissPushPrompt, enablePush, PUSH_WHY, pushStore, refreshPushState, shouldOfferPush } from '@/customer/lib/push';
+import { useStore } from '@/shared/store';
+import { space } from '@/shared/theme';
 
 /** Card on the order screen right after the first order; hidden once decided or dismissed. */
 export function PushOffer() {

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTokenManager, NotSignedInError, REFRESH_PATH, tokensFromResponse, type Tokens } from '../src/lib/tokens.ts';
+import { createTokenManager, NotSignedInError, REFRESH_PATH, tokensFromResponse, type Tokens } from '../../src/shared/auth/tokens.ts';
 
 const user = { id: 'u1', email: 'a@example.com', name: 'A' };
 

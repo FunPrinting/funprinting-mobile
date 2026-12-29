@@ -7,7 +7,7 @@
 import { io, type Socket } from 'socket.io-client';
 import { WSS_URL } from './config';
 import { getAccessToken, NotSignedInError, refresh } from './session';
-import { createStore } from './store';
+import { createStore } from '../../shared/store';
 
 export const connectionStore = createStore<{ connected: boolean }>({ connected: false });
 

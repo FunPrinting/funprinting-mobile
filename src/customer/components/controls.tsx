@@ -5,11 +5,11 @@
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Banner, Button, Card, Icon, type IconName } from '@/components/ui';
-import type { CatalogProduct } from '@/lib/catalog';
-import { formatRupees } from '@/lib/checkout';
-import { signIn } from '@/lib/session';
-import { radius, space, TOUCH, type, useTheme } from '@/theme';
+import { Banner, Button, Card, Icon, type IconName } from '@/shared/components/ui';
+import type { CatalogProduct } from '@/customer/lib/catalog';
+import { formatRupees } from '@/customer/lib/checkout';
+import { signIn } from '@/customer/lib/session';
+import { radius, space, TOUCH, type, useTheme } from '@/shared/theme';
 
 const tap = () => Haptics.selectionAsync().catch(() => undefined);
 

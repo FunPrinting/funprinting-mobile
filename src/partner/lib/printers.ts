@@ -16,7 +16,7 @@ import { fetch as expoFetch } from 'expo/fetch';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import { Platform } from 'react-native';
-import { isAvailable, probePrinter, sendIpp, printRaster, getJobStatus } from '../../modules/printer-discovery';
+import { isAvailable, probePrinter, sendIpp, printRaster, getJobStatus } from '../../../modules/printer-discovery';
 import * as ipp from './ipp';
 import { errorCode, isCertChanged, isUnsupported, toPrinterError, type Security } from './printerTrust';
 import type { Job, JobFile } from './jobLogic';

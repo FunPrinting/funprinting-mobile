@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
-import { useTheme } from '@/theme';
+import { useTheme } from '@/shared/theme';
 
 /** Native stack header with a large, collapsing title (iOS) inside each tab. */
 export function TabStack({ title }: { title: string }) {

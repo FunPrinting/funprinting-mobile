@@ -6,9 +6,9 @@ import * as Notifications from 'expo-notifications';
 import { router, type Href } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect } from 'react';
-import { getActiveWebUrl, WEB_HOSTS } from './config';
+import { getActiveWebUrl, WEB_HOSTS } from '../../shared/config';
 import { notificationOrderId, notificationTarget } from './notificationLinks';
-import { createStore } from './store';
+import { createStore } from '../../shared/store';
 
 /** The last order a notification was about; the order screen reloads when it matches. */
 export const orderUpdates = createStore<{ orderId?: string; at: number }>({ at: 0 });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CERT_CHANGED_MESSAGE, PrinterError, isCertChanged, isUnsupported, mayHavePrinted, securityLabel, securityOf, shortFingerprint, toPrinterError } from '../src/lib/printerTrust.ts';
+import { CERT_CHANGED_MESSAGE, PrinterError, isCertChanged, isUnsupported, mayHavePrinted, securityLabel, securityOf, shortFingerprint, toPrinterError } from '../../src/partner/lib/printerTrust.ts';
 
 const coded = (code: string, message = 'x') => Object.assign(new Error(message), { code });
 

@@ -7,7 +7,7 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
-import { startStationService, stopStationService } from '../../modules/printer-discovery';
+import { startStationService, stopStationService } from '../../../modules/printer-discovery';
 import { connect, disconnect } from './connection';
 import { emitIncomingChatEvent, refreshConversations, resetChatStore } from './chat';
 import { installGlobalErrorHandler } from './errors';
@@ -16,7 +16,7 @@ import { runStation } from './printStation';
 import { syncPushRegistration, unregisterPush, watchPushToken } from './push';
 import { onBeforeSignOut, onSignedOut, restore, sessionStore } from './session';
 import { settingsStore } from './settings';
-import { useStore } from './store';
+import { useStore } from '../../shared/store';
 
 const POLL_MS = 60_000;
 const KEEP_AWAKE_TAG = 'print-station';

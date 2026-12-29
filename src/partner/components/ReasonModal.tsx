@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, View } from 'react-native';
-import { Button, Field } from '@/components/ui';
-import { validCancelReason } from '@/lib/jobLogic';
-import { space, type, useTheme } from '@/theme';
+import { Button, Field } from '@/shared/components/ui';
+import { validCancelReason } from '@/partner/lib/jobLogic';
+import { space, type, useTheme } from '@/shared/theme';
 
 /**
  * Asks for a reason before a job action (Alert.prompt is iOS-only).

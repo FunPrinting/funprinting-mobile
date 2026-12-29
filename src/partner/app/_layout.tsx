@@ -1,9 +1,9 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
-import { useNotificationTaps } from '@/lib/push';
-import { useAppServices } from '@/lib/services';
-import { useTheme } from '@/theme';
+import { useNotificationTaps } from '@/partner/lib/push';
+import { useAppServices } from '@/partner/lib/services';
+import { useTheme } from '@/shared/theme';
 
 export default function RootLayout() {
   const session = useAppServices();

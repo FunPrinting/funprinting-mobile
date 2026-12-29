@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as ipp from '../src/lib/ipp.ts';
+import * as ipp from '../../src/partner/lib/ipp.ts';
 
 const caps: ipp.PrinterCaps = {
   formats: ['application/pdf', 'image/jpeg'],

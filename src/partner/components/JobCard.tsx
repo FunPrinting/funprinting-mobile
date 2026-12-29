@@ -1,7 +1,7 @@
 import { Text, View } from 'react-native';
-import { fileSummary, minutesLeft, troubleText, type Job } from '@/lib/jobLogic';
-import { space, type, useTheme, type Tone } from '@/theme';
-import { Card, Pill } from './ui';
+import { fileSummary, minutesLeft, troubleText, type Job } from '@/partner/lib/jobLogic';
+import { space, type, useTheme, type Tone } from '@/shared/theme';
+import { Card, Pill } from '../../shared/components/ui';
 
 function timeAgo(iso?: string) {
   if (!iso) return '';

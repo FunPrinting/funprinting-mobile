@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument } from 'pdf-lib';
-import { BLANK, isNaturalOrder, pageOrder, planOrderStack, printerKind, reportedReverse, reverseOrderFor, stackModeFor, usesSheetPairs } from '../src/lib/stackOrder.ts';
-import { planSlotRuns } from '../src/lib/runs.ts';
-import { layoutPages } from '../src/lib/pdfPages.ts';
-import { upsertPrinter, type IppPrinter } from '../src/lib/printerModel.ts';
+import { BLANK, isNaturalOrder, pageOrder, planOrderStack, printerKind, reportedReverse, reverseOrderFor, stackModeFor, usesSheetPairs } from '../../src/partner/lib/stackOrder.ts';
+import { planSlotRuns } from '../../src/partner/lib/runs.ts';
+import { layoutPages } from '../../src/partner/lib/pdfPages.ts';
+import { upsertPrinter, type IppPrinter } from '../../src/partner/lib/printerModel.ts';
 
 const epson: IppPrinter = { kind: 'ipp', id: 'e', name: 'EPSON L3250 Series', address: '10.0.0.2', enabled: true, preferredBw: false, formats: ['image/pwg-raster'], sides: ['one-sided'], colorModes: ['color', 'monochrome'], media: ['iso_a4_210x297mm'] };
 const laser: IppPrinter = { ...epson, id: 'l', name: 'HP LaserJet Pro M404dn', formats: ['application/pdf'], sides: ['one-sided', 'two-sided-long-edge'], colorModes: ['monochrome'] };

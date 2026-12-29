@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normaliseShopCode, parseLink, parseShopCode } from '../src/lib/links.ts';
+import { normaliseShopCode, parseLink, parseShopCode } from '../../src/customer/lib/links.ts';
 
 const HOSTS = ['funprintingstore.vercel.app', 'fun-printing.vercel.app', 'www.funprinting.store'];
 

@@ -7,7 +7,7 @@ import {
   getActiveWebUrl,
   resolveReachableWebUrl,
   setActiveWebUrl,
-} from '../src/lib/config.ts';
+} from '../../src/partner/lib/config.ts';
 
 beforeEach(() => {
   setActiveWebUrl(WEB_URL);

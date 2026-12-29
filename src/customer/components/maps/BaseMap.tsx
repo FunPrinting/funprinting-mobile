@@ -9,8 +9,8 @@
 import * as WebBrowser from 'expo-web-browser';
 import { Component, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { MAP_ATTRIBUTION, MAP_ATTRIBUTION_URL, MAP_STYLE, type LatLng } from '@/lib/geo';
-import { radius, useTheme } from '@/theme';
+import { MAP_ATTRIBUTION, MAP_ATTRIBUTION_URL, MAP_STYLE, type LatLng } from '@/customer/lib/geo';
+import { radius, useTheme } from '@/shared/theme';
 
 export type MapLibreModule = typeof import('@maplibre/maplibre-react-native');
 

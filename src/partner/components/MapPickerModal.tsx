@@ -11,10 +11,10 @@ import * as Location from 'expo-location';
 import React, { Component, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Banner, Body, Button, Field, Icon } from '@/components/ui';
-import { makeGeoApi, type GeoResult } from '@/lib/geocode';
-import { api } from '@/lib/session';
-import { radius, space, TOUCH, type, useTheme } from '@/theme';
+import { Banner, Body, Button, Field, Icon } from '@/shared/components/ui';
+import { makeGeoApi, type GeoResult } from '@/shared/maps/geocode';
+import { api } from '@/partner/lib/session';
+import { radius, space, TOUCH, type, useTheme } from '@/shared/theme';
 
 type MapLibreModule = typeof import('@maplibre/maplibre-react-native');
 type CameraRef = import('@maplibre/maplibre-react-native').CameraRef;

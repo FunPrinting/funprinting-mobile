@@ -2,16 +2,16 @@ import * as DocumentPicker from 'expo-document-picker';
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Chip, ChipGroup, ErrorBanner, ProgressBar, SignInGate, Stepper } from '@/components/controls';
-import { Banner, Body, Button, Card, EmptyState, Field, Screen } from '@/components/ui';
-import { BINDING_LABEL, choiceOption, documentCapabilities, numberOption, PRINT_PRODUCT_FOR_SIZE, PRINT_PRODUCT_SIZE, selectionMode, type BindingType, type CatalogProduct, type ColorMode, type PageSize, type Sided } from '@/lib/catalog';
-import { fileProblem, MAX_FILES, parsePageRange, type Finishing } from '@/lib/checkout';
-import { draftStore, newId, removeDoc, updateDoc, type DraftDoc } from '@/lib/draft';
-import { errorMessage } from '@/lib/errors';
-import { sessionStore } from '@/lib/session';
-import { useStore } from '@/lib/store';
-import { uploadOrderFile } from '@/lib/uploads';
-import { space, type, useTheme } from '@/theme';
+import { Chip, ChipGroup, ErrorBanner, ProgressBar, SignInGate, Stepper } from '@/customer/components/controls';
+import { Banner, Body, Button, Card, EmptyState, Field, Screen } from '@/shared/components/ui';
+import { BINDING_LABEL, choiceOption, documentCapabilities, numberOption, PRINT_PRODUCT_FOR_SIZE, PRINT_PRODUCT_SIZE, selectionMode, type BindingType, type CatalogProduct, type ColorMode, type PageSize, type Sided } from '@/customer/lib/catalog';
+import { fileProblem, MAX_FILES, parsePageRange, type Finishing } from '@/customer/lib/checkout';
+import { draftStore, newId, removeDoc, updateDoc, type DraftDoc } from '@/customer/lib/draft';
+import { errorMessage } from '@/customer/lib/errors';
+import { sessionStore } from '@/customer/lib/session';
+import { useStore } from '@/shared/store';
+import { uploadOrderFile } from '@/customer/lib/uploads';
+import { space, type, useTheme } from '@/shared/theme';
 
 const DOC_TYPES = [
   'application/pdf',

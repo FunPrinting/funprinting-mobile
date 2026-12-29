@@ -7,12 +7,12 @@
 import type { CameraRef } from '@maplibre/maplibre-react-native';
 import { useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { ErrorBanner } from '@/components/controls';
-import { Body, Button, Card, Field, Icon, Row } from '@/components/ui';
-import { addressAt, searchAddress } from '@/lib/data';
-import { errorMessage } from '@/lib/errors';
-import { DEFAULT_CENTER, type GeoResult, type LatLng } from '@/lib/geo';
-import { space, type, useTheme } from '@/theme';
+import { ErrorBanner } from '@/customer/components/controls';
+import { Body, Button, Card, Field, Icon, Row } from '@/shared/components/ui';
+import { addressAt, searchAddress } from '@/customer/lib/data';
+import { errorMessage } from '@/customer/lib/errors';
+import { DEFAULT_CENTER, type GeoResult, type LatLng } from '@/customer/lib/geo';
+import { space, type, useTheme } from '@/shared/theme';
 import { BaseMap } from './BaseMap';
 
 const round = (p: LatLng): LatLng => ({ lat: Number(p.lat.toFixed(6)), lng: Number(p.lng.toFixed(6)) });

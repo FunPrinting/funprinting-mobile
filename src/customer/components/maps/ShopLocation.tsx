@@ -3,9 +3,9 @@
  * maps app (geo: on Android, Apple Maps on iOS). Directions work even when the map cannot load.
  */
 import { Linking, Platform, View } from 'react-native';
-import { Button } from '@/components/ui';
-import { directionsUrl, type LatLng } from '@/lib/geo';
-import { space } from '@/theme';
+import { Button } from '@/shared/components/ui';
+import { directionsUrl, type LatLng } from '@/customer/lib/geo';
+import { space } from '@/shared/theme';
 import { BaseMap } from './BaseMap';
 import { ShopPin } from './ShopsMap';
 

@@ -4,9 +4,9 @@
  */
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, Icon } from '@/components/ui';
-import { boundsOf, DEFAULT_CENTER, type LatLng, type ShopMarker } from '@/lib/geo';
-import { radius, space, type, useTheme } from '@/theme';
+import { Button, Icon } from '@/shared/components/ui';
+import { boundsOf, DEFAULT_CENTER, type LatLng, type ShopMarker } from '@/customer/lib/geo';
+import { radius, space, type, useTheme } from '@/shared/theme';
 import { BaseMap } from './BaseMap';
 
 export function ShopPin({ selected }: { selected?: boolean }) {

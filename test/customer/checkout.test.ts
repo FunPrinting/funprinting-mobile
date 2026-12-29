@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCheckoutBody, CheckoutInputError, fileOptions, fileProblem, parcelWeightKg, parsePageRange, type DocumentFile, type PhotoSheetFile } from '../src/lib/checkout.ts';
-import { selectionMode, toggleProduct, type CatalogProduct } from '../src/lib/catalog.ts';
+import { buildCheckoutBody, CheckoutInputError, fileOptions, fileProblem, parcelWeightKg, parsePageRange, type DocumentFile, type PhotoSheetFile } from '../../src/customer/lib/checkout.ts';
+import { selectionMode, toggleProduct, type CatalogProduct } from '../../src/customer/lib/catalog.ts';
 
 const PARTNER = '64b7f0c2a1b2c3d4e5f60718';
 const SHOP = '64b7f0c2a1b2c3d4e5f60719';

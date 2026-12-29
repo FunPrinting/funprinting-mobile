@@ -8,7 +8,7 @@
  */
 import { DEFAULT_SETTINGS, migrateSettings, setEnabled, setPreferredBw, setPrinterDpi, setPrinterReverseOrder, setPrinterScaling, upsertPrinter, type PageScaling, type PrinterEntry, type Settings } from './printerModel';
 import { readJson, writeJson } from './storage';
-import { createStore } from './store';
+import { createStore } from '../../shared/store';
 
 export type { AirPrintPrinter, DialogPrinter, IppPrinter, PrinterEntry, Settings } from './printerModel';
 

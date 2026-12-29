@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { canConfirmPickup, needsPayment, timeline } from '../src/lib/orderStatus.ts';
+import { canConfirmPickup, needsPayment, timeline } from '../../src/customer/lib/orderStatus.ts';
 
 const pickup = { type: 'pickup' as const };
 

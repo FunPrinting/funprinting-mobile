@@ -16,7 +16,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
-import { BLANK as LIB_BLANK, pageOrder as libPageOrder } from '../src/lib/stackOrder.ts';
+import { BLANK as LIB_BLANK, pageOrder as libPageOrder } from '../../src/partner/lib/stackOrder.ts';
 
 // ─── Types mirroring the Kotlin encoder ──────────────────────────────────────
 
@@ -812,7 +812,7 @@ describe(`Fake Printer · Order ${ORDER_ID} · 7-page A4 Mixed Colour document`,
 
 describe('Order Summary Slip rendering', () => {
   test('renderOrderSummaryPdf produces a valid 1-page A4 PDF', async () => {
-    const { renderOrderSummaryPdf } = await import('../src/lib/summary.ts');
+    const { renderOrderSummaryPdf } = await import('../../src/partner/lib/summary.ts');
     const job = {
       jobId: 'JOB-' + ORDER_ID,
       orderId: ORDER_ID,
@@ -847,7 +847,7 @@ describe('Order Summary Slip rendering', () => {
 
 // ─── Colour runs (single cohesive job) ───────────────────────────────────────
 
-import { planRuns, isWholeFile } from '../src/lib/runs.ts';
+import { planRuns, isWholeFile } from '../../src/partner/lib/runs.ts';
 
 describe('Colour runs (cohesive job)', () => {
 

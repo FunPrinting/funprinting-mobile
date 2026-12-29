@@ -2,12 +2,12 @@ import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Image, StyleSheet, Text, View } from 'react-native';
-import { PushSettingsRow } from '@/components/PushPrompt';
-import { Banner, Body, Button, Card, Row, Screen, Section } from '@/components/ui';
-import { getActiveWebUrl } from '@/lib/config';
-import { refreshMe, sessionStore, signIn, signOut } from '@/lib/session';
-import { useStore } from '@/lib/store';
-import { space, type, useTheme } from '@/theme';
+import { PushSettingsRow } from '@/customer/components/PushPrompt';
+import { Banner, Body, Button, Card, Row, Screen, Section } from '@/shared/components/ui';
+import { getActiveWebUrl } from '@/shared/config';
+import { refreshMe, sessionStore, signIn, signOut } from '@/customer/lib/session';
+import { useStore } from '@/shared/store';
+import { space, type, useTheme } from '@/shared/theme';
 
 export default function Account() {
   const { colors } = useTheme();
@@ -45,7 +45,7 @@ export default function Account() {
   return (
     <Screen>
       <View style={styles.top}>
-        <Image source={require('../../assets/logo.jpg')} style={styles.logo} accessibilityIgnoresInvertColors accessibilityLabel="FunPrinting logo" />
+        <Image source={require('../../../assets/customer/logo.jpg')} style={styles.logo} accessibilityIgnoresInvertColors accessibilityLabel="FunPrinting logo" />
         <Text style={[type.title, { color: colors.text }]} accessibilityRole="header">
           {session.status === 'signed-in' ? (session.user?.name || 'Your account') : 'Sign in to FunPrinting'}
         </Text>

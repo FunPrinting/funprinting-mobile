@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import { useTheme } from '@/theme';
+import { useTheme } from '@/shared/theme';
 
 /**
  * funprinting://callback?code=…&state=…

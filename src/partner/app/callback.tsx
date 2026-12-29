@@ -1,7 +1,7 @@
 import { Redirect } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { sessionStore } from '@/lib/session';
-import { useStore } from '@/lib/store';
+import { sessionStore } from '@/partner/lib/session';
+import { useStore } from '@/shared/store';
 
 /**
  * OAuth callback route: funprintingpartner://callback?code=...&state=...

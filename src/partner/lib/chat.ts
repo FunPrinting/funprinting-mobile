@@ -1,5 +1,5 @@
 import { api } from './session';
-import { createStore } from './store';
+import { createStore } from '../../shared/store';
 
 export interface PartnerConversation {
   conversationId: string;

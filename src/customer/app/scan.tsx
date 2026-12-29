@@ -4,10 +4,10 @@ import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Button, Icon } from '@/components/ui';
-import { WEB_HOSTS } from '@/lib/config';
-import { parseLink } from '@/lib/links';
-import { radius, space, type } from '@/theme';
+import { Button, Icon } from '@/shared/components/ui';
+import { WEB_HOSTS } from '@/shared/config';
+import { parseLink } from '@/customer/lib/links';
+import { radius, space, type } from '@/shared/theme';
 
 export default function Scan() {
   const [permission, requestPermission] = useCameraPermissions();

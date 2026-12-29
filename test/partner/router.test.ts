@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { choosePrinter, whyImpossible, type RouterPrinter } from '../src/lib/router.ts';
-import { planRuns, isWholeFile } from '../src/lib/runs.ts';
-import { migrateSettings, routerPrinter, upsertPrinter, setPreferredBw, setEnabled, setPrinterDpi, setPrinterReverseOrder, setPrinterScaling, type IppPrinter, type PrinterEntry } from '../src/lib/printerModel.ts';
-import * as logic from '../src/lib/jobLogic.ts';
+import { choosePrinter, whyImpossible, type RouterPrinter } from '../../src/partner/lib/router.ts';
+import { planRuns, isWholeFile } from '../../src/partner/lib/runs.ts';
+import { migrateSettings, routerPrinter, upsertPrinter, setPreferredBw, setEnabled, setPrinterDpi, setPrinterReverseOrder, setPrinterScaling, type IppPrinter, type PrinterEntry } from '../../src/partner/lib/printerModel.ts';
+import * as logic from '../../src/partner/lib/jobLogic.ts';
 
 const colour: RouterPrinter = { id: 'c', name: 'Colour', enabled: true, caps: { color: true, duplex: false, a3: false, pdf: true } };
 const mono: RouterPrinter = { id: 'm', name: 'Mono', enabled: true, caps: { color: false, duplex: true, a3: true, pdf: true } };

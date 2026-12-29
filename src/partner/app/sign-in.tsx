@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Banner, Button, Icon, type IconName } from '@/components/ui';
-import { sessionStore, signIn } from '@/lib/session';
-import { useStore } from '@/lib/store';
-import { space, type, useTheme } from '@/theme';
+import { Banner, Button, Icon, type IconName } from '@/shared/components/ui';
+import { sessionStore, signIn } from '@/partner/lib/session';
+import { useStore } from '@/shared/store';
+import { space, type, useTheme } from '@/shared/theme';
 
 const POINTS: { icon: IconName; text: string }[] = [
   { icon: { ios: 'bell.badge', android: 'notifications' }, text: 'See new orders and accept or decline them' },
@@ -29,7 +29,7 @@ export default function SignIn() {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: colors.background }]}>
       <View style={styles.top}>
-        <Image source={require('../../assets/logo.jpg')} style={styles.logo} accessibilityIgnoresInvertColors />
+        <Image source={require('../../../assets/partner/logo.jpg')} style={styles.logo} accessibilityIgnoresInvertColors />
         <Text style={[type.largeTitle, { color: colors.text }]} accessibilityRole="header">
           FunPrinting Partner
         </Text>

@@ -9,9 +9,10 @@
  * - PATCH /api/partner/devices/self               { shopId | null }
  * - GET   /api/partner/shops/{id}/poster?size=a4  PDF
  */
+import type { ApiCall } from '../../shared/api.ts';
 import type { Job } from './jobLogic.ts';
 
-export type ApiCall = <T = any>(path: string, init?: { method?: string; body?: unknown; timeoutMs?: number }) => Promise<{ ok: boolean; status: number; data: T }>;
+export type { ApiCall };
 
 export type JobToolAction = { action: 'retry' } | { action: 'reprint'; reason?: string } | { action: 'cancel'; reason: string } | { action: 'dismiss_attention' };
 

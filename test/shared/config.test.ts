@@ -1,6 +1,6 @@
 import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { WEB_HOSTS, WEB_URL, WEB_URLS, fetchWeb, getActiveWebUrl, resolveReachableWebUrl, setActiveWebUrl } from '../src/lib/config.ts';
+import { WEB_HOSTS, WEB_URL, WEB_URLS, fetchWeb, getActiveWebUrl, resolveReachableWebUrl, setActiveWebUrl } from '../../src/shared/config.ts';
 
 const json = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const html = (status: number) => new Response('<html>Not Found</html>', { status, headers: { 'content-type': 'text/html' } });

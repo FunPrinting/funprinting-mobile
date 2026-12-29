@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as logic from '../src/lib/jobLogic.ts';
-import { activeShops, deviceShopRequest, jobActionRequest, makePartnerApi, posterPath, shopsRequest, shouldAskShop, type ApiCall, type Shop } from '../src/lib/partnerApi.ts';
-import type { RouterPrinter } from '../src/lib/router.ts';
+import * as logic from '../../src/partner/lib/jobLogic.ts';
+import { activeShops, deviceShopRequest, jobActionRequest, makePartnerApi, posterPath, shopsRequest, shouldAskShop, type ApiCall, type Shop } from '../../src/partner/lib/partnerApi.ts';
+import type { RouterPrinter } from '../../src/partner/lib/router.ts';
 
 const NOW = Date.parse('2026-11-18T10:00:00Z');
 const later = '2026-11-18T10:05:00Z';

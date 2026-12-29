@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { inAppRoute, notificationOrderId, notificationTarget, readPushData, targetFromUrl } from '../src/lib/notificationLinks.ts';
+import { inAppRoute, notificationOrderId, notificationTarget, readPushData, targetFromUrl } from '../../src/customer/lib/notificationLinks.ts';
 
 const HOSTS = ['funprintingstore.vercel.app', 'fun-printing.vercel.app', 'www.funprinting.store'];
 const OPTS = { webBase: 'https://funprintingstore.vercel.app', hosts: HOSTS };

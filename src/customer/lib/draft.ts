@@ -7,7 +7,7 @@ import * as Crypto from 'expo-crypto';
 import type { CatalogProduct, ProductId, PublicShop } from './catalog';
 import type { DocumentFile, PhotoSheetFile } from './checkout';
 import type { CheckoutResult } from './data';
-import { createStore } from './store';
+import { createStore } from '../../shared/store';
 
 export type DraftDoc = DocumentFile & {
   id: string;

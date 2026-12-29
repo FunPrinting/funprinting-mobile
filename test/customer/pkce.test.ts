@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { buildAuthUrl, challengeFromDigest, checkCallback, isValidVerifier, REDIRECT_URI, verifierFromBytes } from '../src/lib/pkce.ts';
+import { buildAuthUrl, challengeFromDigest, checkCallback, isValidVerifier, REDIRECT_URI, verifierFromBytes } from '../../src/customer/lib/pkce.ts';
 
 // RFC 7636 Appendix B
 const RFC_BYTES = new Uint8Array([116, 24, 223, 180, 151, 153, 224, 37, 79, 250, 96, 125, 216, 173, 187, 186, 22, 212, 37, 77, 105, 214, 191, 240, 91, 88, 5, 88, 83, 132, 141, 121]);

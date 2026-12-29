@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createPushRegistrar, isExpoPushToken, PUSH_TOKEN_PATH, registerRequest, unregisterRequest, type PushRequest, type Registered } from '../src/lib/pushRegistration.ts';
+import { createPushRegistrar, isExpoPushToken, PUSH_TOKEN_PATH, registerRequest, unregisterRequest, type PushRequest, type Registered } from '../../src/customer/lib/pushRegistration.ts';
 
 const TOKEN = 'ExponentPushToken[abc123XYZ]';
 

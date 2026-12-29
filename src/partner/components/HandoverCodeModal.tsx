@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Modal, Platform, Pressable, Text, View } from 'react-native';
-import { Button, Field } from '@/components/ui';
-import { space, type, useTheme } from '@/theme';
+import { Button, Field } from '@/shared/components/ui';
+import { space, type, useTheme } from '@/shared/theme';
 
 /**
  * Asks for the customer's 4-digit delivery code (shop delivery). Works on both

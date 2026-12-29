@@ -22,7 +22,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import { radius, space, TOUCH, toneColors, type, useTheme, type Tone } from '@/theme';
+import { radius, space, TOUCH, toneColors, type, useTheme, type Tone } from '@/shared/theme';
 
 export type IconName = { ios: SymbolViewProps['name'] & string; android: string };
 

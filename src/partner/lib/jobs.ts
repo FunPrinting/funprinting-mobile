@@ -5,7 +5,7 @@
  */
 import type { Job } from './jobLogic';
 import { api, NotSignedInError } from './session';
-import { createStore } from './store';
+import { createStore } from '../../shared/store';
 
 export type JobsState = { jobs: Job[]; loaded: boolean; lastSyncAt?: number; error?: string };
 

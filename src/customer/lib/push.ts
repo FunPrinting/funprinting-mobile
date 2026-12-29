@@ -20,7 +20,7 @@ import { AppState, Linking, Platform } from 'react-native';
 import { isChatKind, readPushData } from './notificationLinks';
 import { createPushRegistrar, type Registered } from './pushRegistration';
 import { api, onBeforeSignOut, sessionStore } from './session';
-import { createStore } from './store';
+import { createStore } from '../../shared/store';
 
 export const CHANNEL_ORDERS = 'orders';
 export const CHANNEL_CHAT = 'chat';

@@ -1,18 +1,18 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
-import { JobCard } from '@/components/JobCard';
-import { JobTools } from '@/components/JobTools';
-import { PushPrompt } from '@/components/PushSettings';
-import { Banner, Body, Button, Card, EmptyState, Pill, Screen, Section } from '@/components/ui';
-import { connectionStore } from '@/lib/connection';
-import { groupJobs, needsShopAction, type Job } from '@/lib/jobLogic';
-import { jobAction, jobsStore, syncJobs } from '@/lib/jobs';
-import { stationStore } from '@/lib/printStation';
-import { sessionStore } from '@/lib/session';
-import { settingsStore } from '@/lib/settings';
-import { useStore } from '@/lib/store';
-import { space, type, useTheme } from '@/theme';
+import { JobCard } from '@/partner/components/JobCard';
+import { JobTools } from '@/partner/components/JobTools';
+import { PushPrompt } from '@/partner/components/PushSettings';
+import { Banner, Body, Button, Card, EmptyState, Pill, Screen, Section } from '@/shared/components/ui';
+import { connectionStore } from '@/partner/lib/connection';
+import { groupJobs, needsShopAction, type Job } from '@/partner/lib/jobLogic';
+import { jobAction, jobsStore, syncJobs } from '@/partner/lib/jobs';
+import { stationStore } from '@/partner/lib/printStation';
+import { sessionStore } from '@/partner/lib/session';
+import { settingsStore } from '@/partner/lib/settings';
+import { useStore } from '@/shared/store';
+import { space, type, useTheme } from '@/shared/theme';
 
 function StatusCard() {
   const { colors } = useTheme();

@@ -2,7 +2,7 @@
  * PKCE (RFC 7636, S256) and the sign-in redirect check. Pure: the random bytes and the
  * SHA-256 digest come from the caller (expo-crypto in the app, node:crypto in tests).
  */
-import { base64ToBase64url, base64url, safeEqual } from './encoding.ts';
+import { base64ToBase64url, base64url, safeEqual } from '../../shared/encoding.ts';
 
 export const REDIRECT_URI = 'funprinting://callback';
 

@@ -1,8 +1,8 @@
 /** Parity with the web's src/lib/photo/__tests__/cropMath.test.ts and layout.test.ts. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { clampView, cropDpi, initialView, MAX_ZOOM, panView, rotateView, viewToCrop, zoomView } from '../src/lib/cropMath.ts';
-import { cropIsValid, miniPrintCell, photoAspect, photoCell } from '../src/lib/photoContract.ts';
+import { clampView, cropDpi, initialView, MAX_ZOOM, panView, rotateView, viewToCrop, zoomView } from '../../src/customer/lib/cropMath.ts';
+import { cropIsValid, miniPrintCell, photoAspect, photoCell } from '../../src/customer/lib/photoContract.ts';
 
 const natural = { width: 4000, height: 3000 };
 const aspect = 35 / 45;

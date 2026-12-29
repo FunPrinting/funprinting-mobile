@@ -1,8 +1,8 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { chatStore } from '@/lib/chat';
-import { jobsStore } from '@/lib/jobs';
-import { useStore } from '@/lib/store';
-import { useTheme } from '@/theme';
+import { chatStore } from '@/partner/lib/chat';
+import { jobsStore } from '@/partner/lib/jobs';
+import { useStore } from '@/shared/store';
+import { useTheme } from '@/shared/theme';
 
 /** System tab bar (Liquid Glass on iOS 26, Material navigation bar on Android). */
 export default function TabsLayout() {

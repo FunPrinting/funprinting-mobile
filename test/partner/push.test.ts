@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hostsOf, notificationTarget, parseNotificationData, safeNotificationPath, shouldPresentInForeground } from '../src/lib/notificationLinks.ts';
-import { CHANNELS, DEFAULT_PUSH_PREFS, isExpoPushToken, makePushApi, normalizePushPrefs, registerPushTokenRequest, unregisterPushTokenRequest } from '../src/lib/pushApi.ts';
-import type { ApiCall } from '../src/lib/partnerApi.ts';
+import { hostsOf, notificationTarget, parseNotificationData, safeNotificationPath, shouldPresentInForeground } from '../../src/partner/lib/notificationLinks.ts';
+import { CHANNELS, DEFAULT_PUSH_PREFS, isExpoPushToken, makePushApi, normalizePushPrefs, registerPushTokenRequest, unregisterPushTokenRequest } from '../../src/partner/lib/pushApi.ts';
+import type { ApiCall } from '../../src/partner/lib/partnerApi.ts';
 
 const TOKEN = 'ExponentPushToken[abcDEF123456789]';
 

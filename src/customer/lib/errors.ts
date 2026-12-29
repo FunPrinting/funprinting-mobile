@@ -1,5 +1,5 @@
 /** Words for failures the customer sees. */
-import { NotSignedInError } from './tokens';
+import { NotSignedInError } from '../../shared/auth/tokens';
 
 export function isOffline(error: unknown): boolean {
   return error instanceof TypeError || (error instanceof Error && /network|timed? ?out|abort/i.test(error.message));

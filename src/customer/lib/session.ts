@@ -18,11 +18,11 @@ import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
-import { fetchWeb, resolveReachableWebUrl } from './config';
-import { base64url } from './encoding';
+import { fetchWeb, resolveReachableWebUrl } from '../../shared/config';
+import { base64url } from '../../shared/encoding';
 import { buildAuthUrl, challengeFromDigest, checkCallback, REDIRECT_URI, verifierFromBytes } from './pkce';
-import { createStore } from './store';
-import { createTokenManager, NotSignedInError, TOKEN_PATH, tokensFromResponse, type CustomerUser, type Tokens } from './tokens';
+import { createStore } from '../../shared/store';
+import { createTokenManager, NotSignedInError, TOKEN_PATH, tokensFromResponse, type CustomerUser, type Tokens } from '../../shared/auth/tokens';
 
 export { NotSignedInError };
 

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
-import { ReasonModal } from '@/components/ReasonModal';
-import { Button } from '@/components/ui';
-import { jobTools, type ToolJob, type ToolOrder } from '@/lib/jobLogic';
-import type { JobToolAction } from '@/lib/partnerApi';
-import { runJobTool } from '@/lib/partnerClient';
-import { space } from '@/theme';
+import { ReasonModal } from '@/partner/components/ReasonModal';
+import { Button } from '@/shared/components/ui';
+import { jobTools, type ToolJob, type ToolOrder } from '@/partner/lib/jobLogic';
+import type { JobToolAction } from '@/partner/lib/partnerApi';
+import { runJobTool } from '@/partner/lib/partnerClient';
+import { space } from '@/shared/theme';
 
 /**
  * Retry / Cancel & refund / Mark handled for a failed or flagged job, Print again for a

@@ -3,11 +3,11 @@ import * as Linking from 'expo-linking';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
-import { Banner, Body, Button, Card, Field, Icon, PickerRow, Row, Screen, Section, Stat, SwitchRow } from '@/components/ui';
-import { MapPickerModal } from '@/components/MapPickerModal';
-import { ShopQrSection } from '@/components/ShopQrSection';
-import { api } from '@/lib/session';
-import { space, type, useTheme } from '@/theme';
+import { Banner, Body, Button, Card, Field, Icon, PickerRow, Row, Screen, Section, Stat, SwitchRow } from '@/shared/components/ui';
+import { MapPickerModal } from '@/partner/components/MapPickerModal';
+import { ShopQrSection } from '@/partner/components/ShopQrSection';
+import { api } from '@/partner/lib/session';
+import { space, type, useTheme } from '@/shared/theme';
 
 type Point = { latitude: number; longitude: number };
 type DeliveryPoint = { name: string; contactNumber: string; location: Point };

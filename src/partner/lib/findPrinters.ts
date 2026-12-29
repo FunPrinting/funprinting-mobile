@@ -3,7 +3,7 @@
  * address changed. The Bonjour search is native (modules/printer-discovery); everything
  * else is in discovery.ts.
  */
-import { isAvailable, scan } from '../../modules/printer-discovery';
+import { isAvailable, scan } from '../../../modules/printer-discovery';
 import { mergeFound, relocate, type FoundPrinter } from './discovery';
 import { printerUrls } from './ipp';
 import { securityOf } from './printerTrust';

@@ -15,8 +15,8 @@ import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
 import { fetchWeb, resolveReachableWebUrl } from './config';
-import { base64ToBase64url, base64url, safeEqual } from './encoding';
-import { createStore } from './store';
+import { base64ToBase64url, base64url, safeEqual } from '../../shared/encoding';
+import { createStore } from '../../shared/store';
 
 const KEY = 'fp.session.v2';
 const LEGACY_KEYS = ['partnerId', 'token'];

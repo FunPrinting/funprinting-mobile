@@ -1,4 +1,4 @@
-import { TabStack } from '@/components/TabStack';
+import { TabStack } from '@/partner/components/TabStack';
 
 export default function OrdersLayout() {
   return <TabStack title="Orders" />;

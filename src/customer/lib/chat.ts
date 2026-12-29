@@ -3,7 +3,7 @@
  * has its own chat screen.
  */
 import * as WebBrowser from 'expo-web-browser';
-import { getActiveWebUrl } from './config';
+import { getActiveWebUrl } from '../../shared/config';
 
 export function chatUrl(shopCode?: string, orderId?: string): string {
   const q = new URLSearchParams();

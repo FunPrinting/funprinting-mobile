@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boundsOf, directionsUrl, formatDistance, fromPrice, geocodePath, parseGeocode, parseReverseGeocode, pointToLatLng, reverseGeocodePath, shopMarkers } from '../src/lib/geo.ts';
+import { boundsOf, directionsUrl, formatDistance, fromPrice, geocodePath, parseGeocode, parseReverseGeocode, pointToLatLng, reverseGeocodePath, shopMarkers } from '../../src/customer/lib/geo.ts';
 
 const shop = (over: Record<string, unknown> = {}) => ({
   shopId: 's1',

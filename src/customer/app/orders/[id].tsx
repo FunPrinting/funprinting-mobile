@@ -1,18 +1,18 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, StyleSheet, Text, View } from 'react-native';
-import { ErrorBanner, SignInGate } from '@/components/controls';
-import { PushOffer } from '@/components/PushPrompt';
-import { Banner, Body, Button, Card, Icon, Pill, Row, Screen, Section } from '@/components/ui';
-import { openChat } from '@/lib/chat';
-import { formatRupees } from '@/lib/checkout';
-import { confirmPickup, getOrder, payOrder, type Order } from '@/lib/data';
-import { apiError, errorMessage } from '@/lib/errors';
-import { orderUpdates } from '@/lib/notificationRouting';
-import { canConfirmPickup, needsPayment, orderTitle, STATUS_LABEL, statusTone, timeline } from '@/lib/orderStatus';
-import { sessionStore } from '@/lib/session';
-import { useStore } from '@/lib/store';
-import { space, type, useTheme } from '@/theme';
+import { ErrorBanner, SignInGate } from '@/customer/components/controls';
+import { PushOffer } from '@/customer/components/PushPrompt';
+import { Banner, Body, Button, Card, Icon, Pill, Row, Screen, Section } from '@/shared/components/ui';
+import { openChat } from '@/customer/lib/chat';
+import { formatRupees } from '@/customer/lib/checkout';
+import { confirmPickup, getOrder, payOrder, type Order } from '@/customer/lib/data';
+import { apiError, errorMessage } from '@/customer/lib/errors';
+import { orderUpdates } from '@/customer/lib/notificationRouting';
+import { canConfirmPickup, needsPayment, orderTitle, STATUS_LABEL, statusTone, timeline } from '@/customer/lib/orderStatus';
+import { sessionStore } from '@/customer/lib/session';
+import { useStore } from '@/shared/store';
+import { space, type, useTheme } from '@/shared/theme';
 
 function slotText(o: Order): string | undefined {
   const s = o.deliveryOption?.scheduledSlot;

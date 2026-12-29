@@ -10,9 +10,9 @@
  */
 import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { Button } from '@/components/ui';
-import { cropDpi, cropSize, initialView, panView, rotated, rotateView, viewToCrop, zoomView, type CropView, type Size } from '@/lib/cropMath';
-import { radius, space, type, useTheme } from '@/theme';
+import { Button } from '@/shared/components/ui';
+import { cropDpi, cropSize, initialView, panView, rotated, rotateView, viewToCrop, zoomView, type CropView, type Size } from '@/customer/lib/cropMath';
+import { radius, space, type, useTheme } from '@/shared/theme';
 
 export function Cropper({
   uri,

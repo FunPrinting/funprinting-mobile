@@ -1,10 +1,10 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, Share, Text, View } from 'react-native';
-import { Button, Card, Pill, Section } from '@/components/ui';
-import type { PosterSize, Shop } from '@/lib/partnerApi';
-import { partnerApi, printShopPoster } from '@/lib/partnerClient';
-import { space, type, useTheme } from '@/theme';
+import { Button, Card, Pill, Section } from '@/shared/components/ui';
+import type { PosterSize, Shop } from '@/partner/lib/partnerApi';
+import { partnerApi, printShopPoster } from '@/partner/lib/partnerClient';
+import { space, type, useTheme } from '@/shared/theme';
 
 /**
  * The partner's shops with their code, a printable QR poster (customers scan it to

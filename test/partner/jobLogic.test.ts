@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import * as logic from '../src/lib/jobLogic.ts';
-import { base64, base64url, safeEqual } from '../src/lib/encoding.ts';
+import * as logic from '../../src/partner/lib/jobLogic.ts';
+import { base64, base64url, safeEqual } from '../../src/shared/encoding.ts';
 
 const pdf: logic.JobFile = { url: 'https://c.example/raw/upload/abc', name: 'notes', mime: 'application/pdf', copies: 1 };
 const docx: logic.JobFile = { url: 'https://c.example/a.docx', name: 'a.docx' };
