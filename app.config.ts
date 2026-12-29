@@ -23,6 +23,16 @@ const CUSTOMER_AUTOLINKING_EXCLUDE = ["printer-discovery"];
 
 type Plugin = string | [string, Record<string, unknown>];
 
+/**
+ * Expo (EAS) projects, one per app: push tokens and push credentials (FCM / APNs) belong
+ * to a project. Created with `APP_VARIANT=<v> npx eas-cli init`.
+ */
+const EXPO_OWNER = "adityapandey-dev";
+const EAS_PROJECT_ID: Record<"customer" | "partner", string> = {
+  customer: "2e9cbd83-3e20-4bd5-8c8e-fab37cf7aac3",
+  partner: "1c88532a-b1f2-4ad9-b7bf-2bbdc8d9b3ca",
+};
+
 function shared(): Omit<ExpoConfig, "name" | "slug"> {
   return {
     version: VERSION,
@@ -116,6 +126,7 @@ function customer(): ExpoConfig {
     ...base,
     name: "FunPrinting",
     slug: "funprinting-customer",
+    owner: EXPO_OWNER,
     scheme: "funprinting",
     icon,
     ios: {
@@ -143,7 +154,7 @@ function customer(): ExpoConfig {
       ],
     },
     plugins,
-    extra: { appVariant: "customer" satisfies Variant },
+    extra: { appVariant: "customer" satisfies Variant, eas: { projectId: EAS_PROJECT_ID.customer } },
   };
 }
 
@@ -168,6 +179,7 @@ function partner(): ExpoConfig {
     ...base,
     name: "FunPrinting Partner",
     slug: "partner-mobile",
+    owner: EXPO_OWNER,
     scheme: "funprintingpartner",
     icon,
     ios: {
@@ -197,7 +209,7 @@ function partner(): ExpoConfig {
       adaptiveIcon,
     },
     plugins,
-    extra: { appVariant: "partner" satisfies Variant },
+    extra: { appVariant: "partner" satisfies Variant, eas: { projectId: EAS_PROJECT_ID.partner } },
   };
 }
 
