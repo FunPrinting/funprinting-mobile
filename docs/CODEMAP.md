@@ -1,0 +1,33 @@
+# Code map
+
+## App variants
+
+`app.config.ts` reads `APP_VARIANT` (`customer` by default, or `partner`) and returns that app's name, IDs,
+scheme, icons, permissions and plugins. The `expo-router` plugin's `root` points each app at its own routes.
+`test/shared/variants.test.ts` checks both resolved configs.
+
+## Layout
+
+| Path | What |
+|---|---|
+| `app.config.ts` | Both app configs (copied from the former `customer-mobile` and `partner-mobile` `app.json`) |
+| `plugins/withAutolinkingExclude.js` | Writes `expoAutolinking.exclude` (settings.gradle) and `use_expo_modules!({ exclude })` (Podfile) during prebuild; the customer app uses it to leave out `printer-discovery` |
+| `modules/printer-discovery/` | Native Expo module (Kotlin, Swift): printer search, IPP, PWG raster, foreground service. Partner only |
+| `src/customer/app/` | Customer routes: home, QR scan, shop `s/[code]`, order builder, checkout, payment, orders, account |
+| `src/customer/components/` | Option controls, photo cropper, push prompt, MapLibre maps |
+| `src/customer/lib/` | Session (`fp.customer.session.v1`), catalogue, checkout, uploads, crop maths, links, push, errors shown to users |
+| `src/partner/app/` | Partner routes: sign-in guard, `(tabs)/` with home, orders, messages, shop, settings |
+| `src/partner/components/` | Job cards and tools, printer setup, push settings, map picker, shop QR |
+| `src/partner/lib/` | Session (`fp.session.v2`), jobs and socket, print station, printers, IPP, job decisions, in-app APK updates, error reporting, its own `config.ts` (adds `WSS_URL`, `RELEASES_URL`) |
+| `src/shared/` | Used by both: `theme.ts`, `components/ui.tsx`, `store.ts`, `encoding.ts`, `config.ts` (web addresses and failover), `auth/tokens.ts`, `maps/geocode.ts`, `api.ts` (`ApiCall` type) |
+| `assets/customer/`, `assets/partner/` | Icons, splash, notification icon per app |
+| `test/customer/`, `test/partner/`, `test/shared/` | `node --test` unit tests for the pure modules |
+
+## Rules
+
+- `src/shared` imports neither `src/customer` nor `src/partner`.
+- `src/customer` never imports `src/partner` or `printer-discovery`; `src/partner` never imports `src/customer`.
+- `npx expo lint` enforces both (`no-restricted-imports` in `eslint.config.js`).
+- Imports use `@/customer/...`, `@/partner/...`, `@/shared/...` (`@/*` is `src/*`). Modules loaded by the
+  node tests use relative imports with a `.ts` extension, because node does not read the `@/` alias.
+- The SecureStore session keys stay as they were in the old apps, so signed-in users stay signed in after updating.

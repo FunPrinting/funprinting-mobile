@@ -10,7 +10,7 @@ npm run typecheck && npm run lint
 EXPO_PUBLIC_WEB_URL=http://192.168.1.5:3000 EXPO_PUBLIC_WSS_URL=http://192.168.1.5:8080 npm start   # local servers
 ```
 
-Release APKs are built by `.github/workflows/build-mobile.yml` on pushes to `main`.
+Releases: the old `build-mobile.yml` APK workflow was removed in the merge; a new release workflow comes next (see the README).
 
 ## What the app does
 
@@ -49,9 +49,9 @@ Follows the platform guidelines current for iOS 26 and Android 16:
 
 - **Sign-in:** browser sign-in at `/partner/desktop-auth` with PKCE (`expo-web-browser` auth session, `funprintingpartner://callback`). The app receives a one-time code and exchanges it for a 15-minute access token and a 30-day refresh token. Tokens are kept in SecureStore and are not restored to a new phone. Server side: FunPrinting-Web `docs/PARTNER_AUTH.md`.
 - **Jobs:** `/api/partner/v1/jobs`, refreshed on connect, on `jobs:available` from the socket, when the app returns to the foreground and every minute. Server side: `docs/PRINT_JOBS.md`.
-- **Push notifications** (`src/lib/push.ts`): for when the app is closed; the socket still drives the print station while it is open. The partner turns them on from the card on the Jobs tab or in Settings (never asked at launch). The Expo push token is sent to `POST /api/partner/push-token` with `{ token, platform, pushPrefs: { newOrders, chat } }`, again when the token changes, and removed with `DELETE /api/partner/push-token` before sign-out. Android channels: `orders` (high) and `chat` (default). The server sends `data: { url, kind, orderId?, conversationId? }`; a tap opens Orders or Messages (`src/lib/notificationLinks.ts` accepts only in-app paths, `funprintingpartner://` and https links to our web hosts).
-  - **Setup:** the token needs the EAS project id in `app.json` → `expo.extra.eas.projectId`. Run `npx eas-cli@latest init` once to create the project and write it. Android push also needs a Firebase project: add its `google-services.json` and set `expo.android.googleServicesFile` in `app.json` (the token call fails without it), and upload the FCM V1 credentials to EAS (`npx eas-cli@latest credentials`, see https://docs.expo.dev/push-notifications/fcm-credentials/); iOS needs an APNs key (EAS asks on the first build). Without a project id, Settings says notifications are not set up in this build.
-- **Maps** (`src/components/MapPickerModal.tsx`): native MapLibre (`@maplibre/maplibre-react-native`) with the OpenFreeMap `liberty` style (`dark` in dark mode). Address search and the address under the pin use the web API (`/api/geo/geocode`, `/api/geo/reverse-geocode`, `src/lib/geocode.ts`). If the native map can't load, the partner types the latitude and longitude.
+- **Push notifications** (`src/partner/lib/push.ts`): for when the app is closed; the socket still drives the print station while it is open. The partner turns them on from the card on the Jobs tab or in Settings (never asked at launch). The Expo push token is sent to `POST /api/partner/push-token` with `{ token, platform, pushPrefs: { newOrders, chat } }`, again when the token changes, and removed with `DELETE /api/partner/push-token` before sign-out. Android channels: `orders` (high) and `chat` (default). The server sends `data: { url, kind, orderId?, conversationId? }`; a tap opens Orders or Messages (`src/partner/lib/notificationLinks.ts` accepts only in-app paths, `funprintingpartner://` and https links to our web hosts).
+  - **Setup:** the token needs the EAS project id as `extra.eas.projectId` in the `partner()` config in `app.config.ts`. Run `APP_VARIANT=partner npx eas-cli@latest init` once to create the project, then add the printed id there (EAS cannot edit a dynamic config). Android push also needs a Firebase project: add its `google-services.json` and set `android.googleServicesFile` in the `partner()` config (the token call fails without it), and upload the FCM V1 credentials to EAS (`npx eas-cli@latest credentials`, see https://docs.expo.dev/push-notifications/fcm-credentials/); iOS needs an APNs key (EAS asks on the first build). Without a project id, Settings says notifications are not set up in this build.
+- **Maps** (`src/partner/components/MapPickerModal.tsx`): native MapLibre (`@maplibre/maplibre-react-native`) with the OpenFreeMap `liberty` style (`dark` in dark mode). Address search and the address under the pin use the web API (`/api/geo/geocode`, `/api/geo/reverse-geocode`, `src/shared/maps/geocode.ts`). If the native map can't load, the partner types the latitude and longitude.
 - **Errors** go to the web app's error log (`/api/errors`, shown in `/admin/errors`).
 
 ## Limits
@@ -62,13 +62,4 @@ Follows the platform guidelines current for iOS 26 and Android 16:
 
 ## Layout
 
-| Path | Purpose |
-|---|---|
-| `src/app/` | Routes: `_layout.tsx` (sign-in guard), `sign-in.tsx`, `(tabs)/` with a stack per tab |
-| `src/components/` | UI building blocks (`ui.tsx`), `JobCard`, `TabStack` |
-| `src/theme.ts` | Colours, spacing, type scale |
-| `src/lib/session.ts` | Sign-in, tokens, API calls |
-| `src/lib/jobs.ts`, `connection.ts`, `services.ts` | Job list, socket, start/stop on sign-in and app state |
-| `src/lib/printStation.ts`, `printers.ts`, `ipp.ts` | Print station, printing methods, IPP encoding |
-| `src/lib/jobLogic.ts` | Pure decisions (which job to print, order status moves) |
-| `test/` | Node unit tests for the pure modules |
+See [CODEMAP.md](CODEMAP.md). Commands for both apps are in the [README](../README.md).
