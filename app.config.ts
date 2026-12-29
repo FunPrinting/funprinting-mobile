@@ -110,6 +110,7 @@ function customer(): ExpoConfig {
     ],
     "@maplibre/maplibre-react-native",
     ["./plugins/withAutolinkingExclude", { exclude: CUSTOMER_AUTOLINKING_EXCLUDE }],
+    "./plugins/withReleaseSigning",
   ];
   return {
     ...base,
@@ -161,6 +162,7 @@ function partner(): ExpoConfig {
     ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
     ["expo-notifications", { color: "#4F46E5", defaultChannel: "orders" }],
     "@maplibre/maplibre-react-native",
+    "./plugins/withReleaseSigning",
   ];
   return {
     ...base,
