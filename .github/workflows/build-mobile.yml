@@ -45,6 +45,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Firebase config (google-services.json from the GOOGLE_SERVICES_JSON secret)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; echo "google-services.json written"; else echo "::warning::No GOOGLE_SERVICES_JSON secret: Android push notifications are off in this build"; fi
       - run: npx tsc --noEmit
       - run: npm test
       - run: npx expo lint
@@ -67,6 +72,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Firebase config (google-services.json from the GOOGLE_SERVICES_JSON secret)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; echo "google-services.json written"; else echo "::warning::No GOOGLE_SERVICES_JSON secret: Android push notifications are off in this build"; fi
       - name: APK or OTA per app
         id: plan
         env:
@@ -108,6 +118,11 @@ jobs:
       # Gradle downloads and build cache between runs.
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      - name: Firebase config (google-services.json from the GOOGLE_SERVICES_JSON secret)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; echo "google-services.json written"; else echo "::warning::No GOOGLE_SERVICES_JSON secret: Android push notifications are off in this build"; fi
       - name: Version 2.0.${{ github.run_number }}
         run: |
           {
@@ -274,6 +289,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Firebase config (google-services.json from the GOOGLE_SERVICES_JSON secret)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; echo "google-services.json written"; else echo "::warning::No GOOGLE_SERVICES_JSON secret: Android push notifications are off in this build"; fi
       - name: Check the fingerprint still matches the plan
         run: |
           fp=$(npx expo-updates fingerprint:generate --platform android | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).hash))')

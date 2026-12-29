@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 /**
  * Two store apps from one codebase (docs/CODEMAP.md "App variants").
  *
@@ -32,6 +34,15 @@ const EAS_PROJECT_ID: Record<"customer" | "partner", string> = {
   customer: "2e9cbd83-3e20-4bd5-8c8e-fab37cf7aac3",
   partner: "1c88532a-b1f2-4ad9-b7bf-2bbdc8d9b3ca",
 };
+
+/**
+ * Firebase (project funprinting-store) for Android push notifications; one google-services.json lists
+ * both apps. It is not committed (public repo): CI writes it from the GOOGLE_SERVICES_JSON secret, and
+ * locally copy it to the repo root. Without the file the build still works, only push is off.
+ */
+const GOOGLE_SERVICES = fs.existsSync(path.join(__dirname, "google-services.json"))
+  ? { googleServicesFile: "./google-services.json" }
+  : {};
 
 function shared(): Omit<ExpoConfig, "name" | "slug"> {
   return {
@@ -137,6 +148,7 @@ function customer(): ExpoConfig {
     android: {
       ...base.android,
       package: "com.funprinting.customer",
+      ...GOOGLE_SERVICES,
       adaptiveIcon,
       // Installs its own new APK (in-app updater, src/shared/updates); the app is sideloaded from GitHub Releases.
       permissions: ["REQUEST_INSTALL_PACKAGES"],
@@ -195,6 +207,7 @@ function partner(): ExpoConfig {
     android: {
       ...base.android,
       package: "com.funprinting.partner",
+      ...GOOGLE_SERVICES,
       permissions: [
         "REQUEST_INSTALL_PACKAGES",
         "INTERNET",

@@ -42,3 +42,6 @@ keys/
 # generated native folders
 /ios
 /android
+
+# Firebase config (public repo): CI writes it from the GOOGLE_SERVICES_JSON secret
+google-services.json

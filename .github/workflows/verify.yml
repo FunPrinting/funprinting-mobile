@@ -53,6 +53,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - name: Firebase config (google-services.json from the GOOGLE_SERVICES_JSON secret)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; echo "google-services.json written"; else echo "::warning::No GOOGLE_SERVICES_JSON secret: Android push notifications are off in this build"; fi
       - run: npx expo install --check
       - run: npx tsc --noEmit
       - run: npm test
@@ -84,6 +89,11 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - run: npm ci
+      - name: Firebase config (google-services.json from the GOOGLE_SERVICES_JSON secret)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; echo "google-services.json written"; else echo "::warning::No GOOGLE_SERVICES_JSON secret: Android push notifications are off in this build"; fi
       - name: Generate the Android project
         run: npx expo prebuild -p android --clean --no-install
       - name: printer-discovery is linked into the Partner app only
