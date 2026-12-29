@@ -1,58 +1,77 @@
 name: Verify
 
+# Checks both store apps (APP_VARIANT=customer and partner) on every push and pull request.
+# Nothing is signed or published here; releases and OTA updates get their own workflow.
 on:
   workflow_dispatch:
   pull_request:
   push:
-    branches-ignore: [main]
 
 concurrency:
   group: verify-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Fast checks on every push (about 2-3 minutes): types, tests, lint, and the JavaScript
-  # bundle the app runs (catches broken imports that would crash it at start-up).
-  check:
+  # Did native code, native config or dependencies change? Decides whether the slow Android compile runs.
+  changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     outputs:
-      native: ${{ steps.changes.outputs.native }}
+      native: ${{ steps.diff.outputs.native }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci || npm install
-      - run: npx tsc --noEmit
-      - run: npm test
-      - run: npx expo lint
-      - name: Bundle the app for Android
-        run: npx expo export --platform android --output-dir /tmp/export
-      - name: Did native code or native config change?
-        id: changes
+      - id: diff
         run: |
           base="${{ github.event.before }}"
           if [ "${{ github.event_name }}" = "pull_request" ]; then base="${{ github.event.pull_request.base.sha }}"; fi
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$base" 2>/dev/null; then
             echo "native=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          if git diff --name-only "$base" HEAD | grep -qE '^(modules/|app\.json|package\.json|package-lock\.json|plugins/|eas\.json)'; then
+          if git diff --name-only "$base" HEAD | grep -qE '^(app\.config\.ts|app\.json|react-native\.config\.js|package\.json|package-lock\.json|plugins/|modules/|eas\.json|\.github/workflows/verify\.yml)'; then
             echo "native=true" >> "$GITHUB_OUTPUT"
           else
             echo "native=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # The slow Android compile only when native code, native config or dependencies changed
-  # (or on demand); JavaScript-only changes are covered by the bundle step above.
-  android:
-    needs: check
-    if: needs.check.outputs.native == 'true' || github.event_name == 'workflow_dispatch'
+  # Fast checks (a few minutes): types, tests, lint, and the JavaScript bundle each app runs
+  # (catches broken imports that would crash it at start-up).
+  check:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [customer, partner]
+    env:
+      APP_VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo install --check
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npx expo lint
+      - name: Bundle the ${{ matrix.variant }} app for Android
+        run: npx expo export --platform android --output-dir /tmp/export-${{ matrix.variant }}
+
+  # The slow Android compile only when native code, native config or dependencies changed (or on demand).
+  android:
+    needs: [changes, check]
+    if: needs.changes.outputs.native == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [customer, partner]
+    env:
+      APP_VARIANT: ${{ matrix.variant }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -64,9 +83,20 @@ jobs:
           distribution: zulu
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - run: npm ci || npm install
-      - name: Generate the Android project (includes the native printer search module)
-        run: npx expo prebuild -p android --clean
-      - name: Compile the Android app (debug, 64-bit ARM only, nothing is published)
+      - run: npm ci
+      - name: Generate the Android project
+        run: npx expo prebuild -p android --clean --no-install
+      - name: printer-discovery is linked into the Partner app only
+        run: |
+          if [ "$APP_VARIANT" = customer ]; then
+            grep -q 'expoAutolinking.exclude = \["printer-discovery"\]' android/settings.gradle
+          else
+            ! grep -q 'expoAutolinking.exclude' android/settings.gradle
+          fi
+      - name: Unit tests of the native printer module (Partner)
+        if: matrix.variant == 'partner'
+        working-directory: ./android
+        run: ./gradlew :printer-discovery:testDebugUnitTest --build-cache
+      - name: Compile the ${{ matrix.variant }} app (debug, 64-bit ARM only, nothing is published)
         working-directory: ./android
         run: ./gradlew assembleDebug -PreactNativeArchitectures=arm64-v8a --build-cache --parallel
