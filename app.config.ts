@@ -1,0 +1,176 @@
+/**
+ * Two store apps from one codebase (docs/CODEMAP.md "App variants").
+ *
+ *   APP_VARIANT=customer (default)  FunPrinting          com.funprinting.customer  order prints, track orders
+ *   APP_VARIANT=partner             FunPrinting Partner  com.funprinting.partner   print shops: jobs, printers, chat
+ *
+ * Each app asks only for what its users need. Printer discovery (local network, Bonjour, foreground service,
+ * the native printer-discovery module) and in-app APK updates (REQUEST_INSTALL_PACKAGES) are in the Partner app only.
+ * The settings per variant are copied 1:1 from the former customer-mobile and partner-mobile app.json files.
+ */
+import type { ConfigContext, ExpoConfig } from "expo/config";
+
+export type Variant = "customer" | "partner";
+export const variant: Variant = process.env.APP_VARIANT === "partner" ? "partner" : "customer";
+
+/** One version for both apps. CI overrides with APP_VERSION / APP_VERSION_CODE (for example from the run number). */
+const VERSION = process.env.APP_VERSION || "2.0.0";
+const VERSION_CODE = Number(process.env.APP_VERSION_CODE || 200000);
+
+/** Modules under modules/ that one variant must not link (see plugins/withAutolinkingExclude.js). */
+const CUSTOMER_AUTOLINKING_EXCLUDE = ["printer-discovery"];
+
+type Plugin = string | [string, Record<string, unknown>];
+
+function shared(): Omit<ExpoConfig, "name" | "slug"> {
+  return {
+    version: VERSION,
+    orientation: "portrait",
+    userInterfaceStyle: "automatic",
+    ios: {
+      supportsTablet: true,
+      buildNumber: String(VERSION_CODE),
+      config: { usesNonExemptEncryption: false },
+    },
+    android: { versionCode: VERSION_CODE },
+    experiments: { typedRoutes: true },
+  };
+}
+
+function icons(v: Variant) {
+  const dir = `./assets/${v}`;
+  return {
+    icon: `${dir}/icon.png`,
+    adaptiveIcon: {
+      backgroundColor: "#E6F4FE",
+      foregroundImage: `${dir}/android-icon-foreground.png`,
+      backgroundImage: `${dir}/android-icon-background.png`,
+      monochromeImage: `${dir}/android-icon-monochrome.png`,
+    },
+  };
+}
+
+/** Former customer-mobile/app.json. */
+function customer(): ExpoConfig {
+  const base = shared();
+  const { icon, adaptiveIcon } = icons("customer");
+  const host = "funprintingstore.vercel.app";
+  const plugins: Plugin[] = [
+    ["expo-router", { root: "src/customer/app" }],
+    "expo-secure-store",
+    "expo-status-bar",
+    "expo-web-browser",
+    [
+      "expo-camera",
+      {
+        cameraPermission: "The camera scans the QR code on a print shop's poster and takes photos you want printed.",
+        recordAudioAndroid: false,
+      },
+    ],
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "Choose photos from your library to print as passport photos, ID card copies or mini prints.",
+        cameraPermission: "The camera scans the QR code on a print shop's poster and takes photos you want printed.",
+        microphonePermission: false,
+      },
+    ],
+    [
+      "expo-location",
+      { locationWhenInUsePermission: "Your location is used only to show print shops near you and check home delivery." },
+    ],
+    "expo-font",
+    [
+      "expo-notifications",
+      { icon: "./assets/customer/notification-icon.png", color: "#4F46E5", defaultChannel: "orders" },
+    ],
+    "@maplibre/maplibre-react-native",
+    ["./plugins/withAutolinkingExclude", { exclude: CUSTOMER_AUTOLINKING_EXCLUDE }],
+  ];
+  return {
+    ...base,
+    name: "FunPrinting",
+    slug: "funprinting-customer",
+    scheme: "funprinting",
+    icon,
+    ios: {
+      ...base.ios,
+      bundleIdentifier: "com.funprinting.customer",
+      associatedDomains: [`applinks:${host}`],
+    },
+    android: {
+      ...base.android,
+      package: "com.funprinting.customer",
+      adaptiveIcon,
+      blockedPermissions: ["android.permission.RECORD_AUDIO"],
+      intentFilters: [
+        {
+          action: "VIEW",
+          autoVerify: true,
+          data: [
+            { scheme: "https", host, pathPrefix: "/s/" },
+            { scheme: "https", host, pathPrefix: "/orders/" },
+          ],
+          category: ["BROWSABLE", "DEFAULT"],
+        },
+      ],
+    },
+    plugins,
+    extra: { appVariant: "customer" satisfies Variant },
+  };
+}
+
+/** Former partner-mobile/app.json. */
+function partner(): ExpoConfig {
+  const base = shared();
+  const { icon, adaptiveIcon } = icons("partner");
+  const plugins: Plugin[] = [
+    ["expo-router", { root: "src/partner/app" }],
+    "expo-secure-store",
+    "expo-web-browser",
+    [
+      "expo-location",
+      { locationWhenInUsePermission: "Your location is used only to place your shop on the customer map." },
+    ],
+    ["expo-build-properties", { android: { usesCleartextTraffic: true } }],
+    ["expo-notifications", { color: "#4F46E5", defaultChannel: "orders" }],
+    "@maplibre/maplibre-react-native",
+  ];
+  return {
+    ...base,
+    name: "FunPrinting Partner",
+    slug: "partner-mobile",
+    scheme: "funprintingpartner",
+    icon,
+    ios: {
+      ...base.ios,
+      bundleIdentifier: "com.funprinting.partner",
+      infoPlist: {
+        NSLocalNetworkUsageDescription:
+          "Finds Wi-Fi printers on your network so this phone can print your shop's orders.",
+        NSBonjourServices: ["_ipp._tcp", "_ipps._tcp"],
+        NSAppTransportSecurity: { NSAllowsLocalNetworking: true },
+      },
+    },
+    android: {
+      ...base.android,
+      package: "com.funprinting.partner",
+      permissions: [
+        "REQUEST_INSTALL_PACKAGES",
+        "INTERNET",
+        "ACCESS_WIFI_STATE",
+        "CHANGE_WIFI_MULTICAST_STATE",
+        "FOREGROUND_SERVICE",
+        "FOREGROUND_SERVICE_CONNECTED_DEVICE",
+        "FOREGROUND_SERVICE_DATA_SYNC",
+        "WAKE_LOCK",
+        "POST_NOTIFICATIONS",
+      ],
+      adaptiveIcon,
+    },
+    plugins,
+    extra: { appVariant: "partner" satisfies Variant },
+  };
+}
+
+export default (_ctx: ConfigContext): ExpoConfig => (variant === "partner" ? partner() : customer());
