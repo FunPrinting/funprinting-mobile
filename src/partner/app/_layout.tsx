@@ -1,13 +1,20 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { View } from 'react-native';
+import { stationStore } from '@/partner/lib/printStation';
 import { useNotificationTaps } from '@/partner/lib/push';
 import { useAppServices } from '@/partner/lib/services';
+import { useStore } from '@/shared/store';
 import { useTheme } from '@/shared/theme';
+import { UpdateBanner } from '@/shared/updates/UpdateBanner';
+import { checkOnLaunch } from '@/shared/updates/updater';
 
 export default function RootLayout() {
   const session = useAppServices();
   const { colors } = useTheme();
+  const station = useStore(stationStore);
+  useEffect(() => checkOnLaunch('partner'), []);
   // Tapped notifications open their screen once the signed-in tabs are mounted
   useNotificationTaps(session.status === 'signed-in');
 
@@ -31,6 +38,8 @@ export default function RootLayout() {
         {/* OAuth callback (funprintingpartner://callback): reachable either way, then moves on */}
         <Stack.Screen name="callback" options={{ animation: 'none' }} />
       </Stack>
+      {/* Never restarts or installs while this phone is printing a job */}
+      <UpdateBanner app="partner" appName="FunPrinting Partner" blocked={Boolean(station.current)} />
     </>
   );
 }

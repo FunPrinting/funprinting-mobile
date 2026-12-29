@@ -14,15 +14,13 @@ import { releaseCurrent, stationStore } from '@/partner/lib/printStation';
 import { signOut } from '@/partner/lib/session';
 import { settingsStore, updateSettings } from '@/partner/lib/settings';
 import { useStore } from '@/shared/store';
-import { checkForUpdate, currentVersion, installUpdate } from '@/partner/lib/updates';
+import { AppUpdateSection } from '@/shared/updates/AppUpdateSection';
 import { space } from '@/shared/theme';
 
 export default function SettingsScreen() {
   const settings = useStore(settingsStore);
   const station = useStore(stationStore);
   const { connected } = useStore(connectionStore);
-  const [update, setUpdate] = useState<string>();
-  const [updating, setUpdating] = useState(false);
   const [shops, setShops] = useState<Shop[]>([]);
   const [shopId, setShopId] = useState<string | null>(() => savedDeviceShop());
 
@@ -63,31 +61,6 @@ export default function SettingsScreen() {
   const remote = (action: 'pause' | 'resume') => {
     if (!sendRemoteControl(action)) Alert.alert('Not connected', 'Check your internet connection and try again.');
     else Alert.alert(action === 'pause' ? 'Pause sent' : 'Resume sent', 'Your desktop app will follow in a moment.');
-  };
-
-  const onUpdate = async () => {
-    setUpdating(true);
-    const r = await checkForUpdate();
-    setUpdating(false);
-    if (r.status === 'latest') setUpdate('You have the latest version.');
-    else if (r.status === 'error') setUpdate(`Update check failed: ${r.message}`);
-    else
-      Alert.alert(`Update ${r.version} is available`, 'Download and install it now?', [
-        { text: 'Later', style: 'cancel' },
-        {
-          text: 'Install',
-          onPress: async () => {
-            setUpdating(true);
-            try {
-              await installUpdate(r.apkUrl);
-            } catch (err) {
-              setUpdate(`Download failed: ${err instanceof Error ? err.message : 'unknown error'}`);
-            } finally {
-              setUpdating(false);
-            }
-          },
-        },
-      ]);
   };
 
   const onSignOut = () => {
@@ -184,12 +157,7 @@ export default function SettingsScreen() {
         </Card>
       </Section>
 
-      <Section title="App" footer={update}>
-        <Card>
-          <Row first title="Version" value={currentVersion} />
-          {Platform.OS === 'android' ? <Button variant="secondary" title="Check for updates" onPress={onUpdate} loading={updating} /> : null}
-        </Card>
-      </Section>
+      <AppUpdateSection app="partner" blocked={Boolean(station.current)} blockedReason="It installs after the job printing now finishes." />
 
       <Button variant="destructive" title="Sign out" onPress={onSignOut} />
     </Screen>

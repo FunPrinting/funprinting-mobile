@@ -1,4 +1,4 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { Platform, View } from 'react-native';
@@ -8,6 +8,9 @@ import { startPushSync } from '@/customer/lib/push';
 import { restore, sessionStore } from '@/customer/lib/session';
 import { useStore } from '@/shared/store';
 import { useTheme } from '@/shared/theme';
+import { UpdateBanner } from '@/shared/updates/UpdateBanner';
+import { checkOnLaunch } from '@/shared/updates/updater';
+import { isPaymentFlow } from '@/customer/lib/paymentFlow';
 
 let restored = false;
 
@@ -32,6 +35,8 @@ export default function RootLayout() {
     restored = true;
     restore().catch(() => sessionStore.set({ status: 'signed-out' }));
   }, []);
+  const pathname = usePathname();
+  useEffect(() => checkOnLaunch('customer'), []);
   // Push token kept current for the signed-in customer (never asks for permission here)
   useEffect(() => startPushSync(), []);
 
@@ -63,6 +68,8 @@ export default function RootLayout() {
         <Stack.Screen name="callback" options={{ headerShown: false, animation: 'none' }} />
       </Stack>
       <NotificationRouter />
+      {/* Not during checkout or payment: a restart there could lose the order or the payment page */}
+      <UpdateBanner app="customer" appName="FunPrinting" blocked={isPaymentFlow(pathname)} />
     </GestureHandlerRootView>
   );
 }

@@ -39,7 +39,6 @@ function buildWebUrls(): string[] {
 export const WEB_URLS = buildWebUrls();
 export const WEB_URL = WEB_URLS[0];
 export const WSS_URL = trim(process.env.EXPO_PUBLIC_WSS_URL || 'https://funprinting-wss.onrender.com');
-export const RELEASES_URL = 'https://api.github.com/repos/FunPrinting/partner-mobile/releases/latest';
 
 let activeWebUrl = WEB_URL;
 

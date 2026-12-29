@@ -1,4 +1,3 @@
-import Constants from 'expo-constants';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Alert, Image, StyleSheet, Text, View } from 'react-native';
@@ -7,6 +6,7 @@ import { Banner, Body, Button, Card, Row, Screen, Section } from '@/shared/compo
 import { getActiveWebUrl } from '@/shared/config';
 import { refreshMe, sessionStore, signIn, signOut } from '@/customer/lib/session';
 import { useStore } from '@/shared/store';
+import { AppUpdateSection } from '@/shared/updates/AppUpdateSection';
 import { space, type, useTheme } from '@/shared/theme';
 
 export default function Account() {
@@ -70,9 +70,8 @@ export default function Account() {
         <Button title="Sign in" loading={busy} onPress={onSignIn} icon={{ ios: 'person.crop.circle', android: 'account_circle' }} />
       )}
 
-      <Body tone="tertiary">
-        FunPrinting {Constants.expoConfig?.version ?? ''} · {getActiveWebUrl().replace(/^https:\/\//, '')}
-      </Body>
+      <AppUpdateSection app="customer" blocked={false} blockedReason="" />
+      <Body tone="tertiary">Connected to {getActiveWebUrl().replace(/^https:\/\//, '')}</Body>
     </Screen>
   );
 }
