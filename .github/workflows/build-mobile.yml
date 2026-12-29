@@ -191,13 +191,10 @@ jobs:
       - name: Check the APK (runtime, version, signer)
         run: |
           tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
-          # expo-updates' build step writes the resolved runtime version (with the fingerprint policy,
-          # the fingerprint hash) into the app config it bundles at assets/app.config.
-          embedded=$(unzip -p "$APK_NAME" assets/app.config 2>/dev/null \
-            | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const c=JSON.parse(s);console.log(c.runtimeVersion||"")}catch{console.log("")}})' || true)
-          if [ -z "$embedded" ]; then
-            echo "Files in the APK's assets/ (for debugging):"; unzip -l "$APK_NAME" 'assets/*' | head -20
-          fi
+          # expo-updates puts the runtime version in AndroidManifest.xml as the
+          # expo.modules.updates.EXPO_RUNTIME_VERSION meta-data (with the fingerprint policy, the hash).
+          embedded=$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$APK_NAME" \
+            | grep -A2 'expo.modules.updates.EXPO_RUNTIME_VERSION' | grep -oE '"[0-9a-f]{40}"' | tr -d '"' | head -1 || true)
           want=$(tr -d '[:space:]' < "runtime-$APP_VARIANT.txt")
           echo "embedded runtime: ${embedded:-missing}, runtime file: $want"
           [ "$embedded" = "$want" ] || { echo "::error::The APK's runtime version does not match runtime-$APP_VARIANT.txt"; exit 1; }
