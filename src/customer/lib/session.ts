@@ -27,6 +27,7 @@ import { buildAuthUrl, challengeFromDigest, checkCallback, REDIRECT_URI, verifie
 import { createStore } from '../../shared/store';
 import { createTokenManager, NotSignedInError, TOKEN_PATH, tokensFromResponse, type CustomerUser, type Tokens } from '../../shared/auth/tokens';
 import { customerTokensFromSignIn } from '../../shared/auth/appSignInCore';
+import type { SignInTarget } from '../../shared/auth/appSignIn';
 
 export { NotSignedInError };
 
@@ -110,6 +111,9 @@ export async function signedInWith(data: unknown) {
   await tokens.signedIn(next);
   sessionStore.set({ status: 'signed-in', user: next.user, message: undefined });
 }
+
+/** For the sign-in screens (src/shared/components/SignInPanel.tsx). */
+export const signInTarget: SignInTarget = { app: 'customer', store: signedInWith };
 
 const beforeSignOut = new Set<() => Promise<void>>();
 

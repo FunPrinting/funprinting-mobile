@@ -8,8 +8,8 @@
  *   Google, browser: GET /api/mobile/auth/google/start?app&redirect_uri&state in an auth session
  *                    → <scheme>://auth/callback?code&state → POST /api/mobile/auth/google/exchange
  *
- * Every method returns the app's existing tokens; storeSession() saves them through that app's session module
- * (customer src/customer/lib/session.ts, partner src/partner/lib/session.ts), so refresh and sign-out are unchanged.
+ * Every method returns the app's existing tokens; SignInTarget.store saves them through that app's session module
+ * (signedInWith in src/customer/lib/session.ts / src/partner/lib/session.ts), so refresh and sign-out are unchanged.
  *
  * Rule (as in CampusFleet): the browser opens on its own only when the native picker cannot run at all (iOS, no
  * native module in this build, no Play services). After the user has seen Google's picker, a failure is shown with
@@ -82,31 +82,25 @@ async function postJson(path: string, body: unknown): Promise<{ status: number; 
   return { status: res.status, data };
 }
 
-/** Saves a success body through the app's own session module (required lazily: the other app's module never runs). */
-export async function storeSession(app: AppKind, data: unknown): Promise<void> {
-  if (app === 'partner') {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy: the customer app never runs the partner module
-    const { signedInWith } = require('../../partner/lib/session') as typeof import('../../partner/lib/session');
-    await signedInWith(data);
-  } else {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy: the partner app never runs the customer module
-    const { signedInWith } = require('../../customer/lib/session') as typeof import('../../customer/lib/session');
-    await signedInWith(data);
-  }
-}
+/**
+ * Which app is signing in, and how it stores the success body: each app passes its own session module's
+ * signedInWith() (customer src/customer/lib/session.ts, partner src/partner/lib/session.ts), so shared code never
+ * imports either app (docs/CODEMAP.md) and the stored session is exactly what that app's refresh code expects.
+ */
+export type SignInTarget = { app: AppKind; store: (data: unknown) => Promise<void> };
 
 /** A sign-in POST → stored session, or a coded error. */
-async function signInPost(app: AppKind, method: SignInMethod, path: string, body: object): Promise<SignInResult> {
+async function signInPost(target: SignInTarget, method: SignInMethod, path: string, body: object): Promise<SignInResult> {
   let status: number;
   let data: any;
   try {
-    ({ status, data } = await postJson(path, { ...body, app, ...deviceFields() }));
+    ({ status, data } = await postJson(path, { ...body, app: target.app, ...deviceFields() }));
   } catch {
     return { ok: false, error: OFFLINE_ERROR };
   }
   if (status < 200 || status >= 300 || !isSuccessBody(data)) return { ok: false, error: describeSignInError(status, data, method) };
   try {
-    await storeSession(app, data);
+    await target.store(data);
   } catch {
     return { ok: false, error: { code: 'bad_response', message: 'FunPrinting sent an unexpected answer. Please try again.' } };
   }
@@ -125,8 +119,8 @@ export async function sendCode(email: string): Promise<{ ok: true } | { ok: fals
   }
 }
 
-export function verifyCode(app: AppKind, email: string, code: string): Promise<SignInResult> {
-  return signInPost(app, 'otp', VERIFY_OTP_PATH, { email: normalizeEmail(email), otp: code.trim() });
+export function verifyCode(target: SignInTarget, email: string, code: string): Promise<SignInResult> {
+  return signInPost(target, 'otp', VERIFY_OTP_PATH, { email: normalizeEmail(email), otp: code.trim() });
 }
 
 // ── Google, native (Android) ────────────────────────────────────────────
@@ -144,7 +138,7 @@ function loadNative(): NativeModule | null {
   }
 }
 
-export async function googleNative(app: AppKind): Promise<GoogleOutcome> {
+export async function googleNative(target: SignInTarget): Promise<GoogleOutcome> {
   const g = loadNative();
   if (!g) return { kind: 'unavailable', reason: Platform.OS === 'android' ? 'no_native_module' : 'ios' };
   const webClientId = googleWebClientId();
@@ -174,7 +168,7 @@ export async function googleNative(app: AppKind): Promise<GoogleOutcome> {
     void g.GoogleOneTapSignIn.signOut().catch(() => undefined);
   }
 
-  const r = await signInPost(app, 'google-native', GOOGLE_NATIVE_PATH, { idToken });
+  const r = await signInPost(target, 'google-native', GOOGLE_NATIVE_PATH, { idToken });
   if (r.ok) return { kind: 'signed-in' };
   return { kind: 'error', error: r.error ?? describeSignInError(0, {}, 'google-native') };
 }
@@ -186,12 +180,12 @@ function redirectUri(app: AppKind): string {
   return Constants.executionEnvironment === ExecutionEnvironment.StoreClient ? Linking.createURL('auth/callback') : GOOGLE_REDIRECT_URI[app];
 }
 
-export async function googleBrowser(app: AppKind): Promise<SignInResult> {
+export async function googleBrowser(target: SignInTarget): Promise<SignInResult> {
   const state = base64url(Crypto.getRandomBytes(24));
-  const redirect = redirectUri(app);
+  const redirect = redirectUri(target.app);
   // /start sets a cookie in the browser and the code is bound to the server; exchange on the same host
   const webBase = await resolveReachableWebUrl();
-  const url = buildGoogleStartUrl(webBase, { app, redirectUri: redirect, state });
+  const url = buildGoogleStartUrl(webBase, { app: target.app, redirectUri: redirect, state });
   let result: WebBrowser.WebBrowserAuthSessionResult;
   try {
     result = await WebBrowser.openAuthSessionAsync(url, redirect);
@@ -203,17 +197,17 @@ export async function googleBrowser(app: AppKind): Promise<SignInResult> {
   if (!check.ok) return { ok: false, error: { code: 'callback', message: check.error } };
   // The exchange goes to the host that started the sign-in (other calls may have switched hosts meanwhile)
   setActiveWebUrl(webBase);
-  return signInPost(app, 'google-browser', GOOGLE_EXCHANGE_PATH, { code: check.code, redirectUri: redirect });
+  return signInPost(target, 'google-browser', GOOGLE_EXCHANGE_PATH, { code: check.code, redirectUri: redirect });
 }
 
 /**
  * "Continue with Google": native picker on Android; the browser when the picker cannot run (and always on iOS).
  * Errors after the picker are returned to the screen, which offers googleBrowser() as an explicit choice.
  */
-export async function continueWithGoogle(app: AppKind): Promise<GoogleOutcome> {
-  const outcome = await googleNative(app);
+export async function continueWithGoogle(target: SignInTarget): Promise<GoogleOutcome> {
+  const outcome = await googleNative(target);
   if (outcome.kind !== 'unavailable') return outcome;
-  const r = await googleBrowser(app);
+  const r = await googleBrowser(target);
   if (r.ok) return { kind: 'signed-in' };
   if (r.cancelled) return { kind: 'cancelled' };
   return { kind: 'error', error: r.error ?? describeSignInError(0, {}, 'google-browser') };

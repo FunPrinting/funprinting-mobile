@@ -22,6 +22,7 @@ import { fetchWeb, resolveReachableWebUrl, setActiveWebUrl } from './config';
 import { base64ToBase64url, base64url, safeEqual } from '../../shared/encoding';
 import { createStore } from '../../shared/store';
 import { partnerTokensFromSignIn, type PartnerTokens } from '../../shared/auth/appSignInCore';
+import type { SignInTarget } from '../../shared/auth/appSignIn';
 import { getActiveWebUrl as sharedActiveWebUrl } from '../../shared/config';
 
 const KEY = 'fp.session.v2';
@@ -179,6 +180,9 @@ export async function signedInWith(data: unknown) {
   setActiveWebUrl(sharedActiveWebUrl());
   sessionStore.set({ status: 'signed-in', partnerId: next.partnerId, deviceId: next.deviceId, message: undefined });
 }
+
+/** For the sign-in screens (src/shared/components/SignInPanel.tsx). */
+export const signInTarget: SignInTarget = { app: 'partner', store: signedInWith };
 
 // ── Tokens ──────────────────────────────────────────────────────────────
 

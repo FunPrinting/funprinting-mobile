@@ -4,7 +4,7 @@ import { Alert, Image, StyleSheet, Text, View } from 'react-native';
 import { PushSettingsRow } from '@/customer/components/PushPrompt';
 import { Banner, Body, Button, Card, Row, Screen, Section } from '@/shared/components/ui';
 import { getActiveWebUrl } from '@/shared/config';
-import { refreshMe, sessionStore, signIn, signOut } from '@/customer/lib/session';
+import { refreshMe, sessionStore, signIn, signInTarget, signOut } from '@/customer/lib/session';
 import { SignInPanel } from '@/shared/components/SignInPanel';
 import { useStore } from '@/shared/store';
 import { AppUpdateSection } from '@/shared/updates/AppUpdateSection';
@@ -59,7 +59,7 @@ export default function Account() {
           <Button title="Sign out" variant="destructive" loading={busy} onPress={onSignOut} />
         </>
       ) : (
-        <SignInPanel app="customer" websiteSignIn={signIn} />
+        <SignInPanel target={signInTarget} websiteSignIn={signIn} />
       )}
 
       <AppUpdateSection app="customer" blocked={false} blockedReason="" />

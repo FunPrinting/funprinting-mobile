@@ -9,7 +9,7 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Text, View } from 'react-native';
-import { continueWithGoogle, googleBrowser, sendCode, verifyCode, type AppKind, type SignInError } from '@/shared/auth/appSignIn';
+import { continueWithGoogle, googleBrowser, sendCode, verifyCode, type SignInError, type SignInTarget } from '@/shared/auth/appSignIn';
 import { applyLink, cleanCode, isSixDigitCode, isValidEmail, normalizeEmail, RESEND_SECONDS } from '@/shared/auth/appSignInCore';
 import { Banner, Button, Field } from '@/shared/components/ui';
 import { getActiveWebUrl } from '@/shared/config';
@@ -18,11 +18,12 @@ import { space, type, useTheme } from '@/shared/theme';
 type Busy = 'google' | 'browser' | 'send' | 'verify' | 'website' | null;
 
 export function SignInPanel({
-  app,
+  target,
   onSignedIn,
   websiteSignIn,
 }: {
-  app: AppKind;
+  /** The app and its session store (signInTarget from that app's lib/session.ts). */
+  target: SignInTarget;
   onSignedIn?: () => void;
   websiteSignIn?: () => Promise<{ ok: true } | { ok: false; error?: string }>;
 }) {
@@ -67,13 +68,13 @@ export function SignInPanel({
 
   const onGoogle = () =>
     run('google', async () => {
-      const o = await continueWithGoogle(app);
+      const o = await continueWithGoogle(target);
       return o.kind === 'signed-in' ? { ok: true } : { ok: false, error: o.kind === 'error' ? o.error : null };
     });
 
   const onBrowser = () =>
     run('browser', async () => {
-      const r = await googleBrowser(app);
+      const r = await googleBrowser(target);
       return r.ok ? r : { ok: false, error: r.error ?? null };
     });
 
@@ -100,7 +101,7 @@ export function SignInPanel({
       setError({ code: 'invalid_code_format', message: 'Enter the 6-digit code from the email.' });
       return;
     }
-    return run('verify', () => verifyCode(app, email, code));
+    return run('verify', () => verifyCode(target, email, code));
   };
 
   const onWebsite = websiteSignIn

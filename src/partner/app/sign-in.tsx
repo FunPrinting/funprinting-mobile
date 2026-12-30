@@ -1,6 +1,6 @@
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { sessionStore } from '@/partner/lib/session';
+import { sessionStore, signInTarget } from '@/partner/lib/session';
 import { SignInPanel } from '@/shared/components/SignInPanel';
 import { Banner, Icon, type IconName } from '@/shared/components/ui';
 import { useStore } from '@/shared/store';
@@ -43,7 +43,7 @@ export default function SignIn() {
 
           <View style={{ gap: space.md }}>
             {session.message ? <Banner tone="info" title={session.message} /> : null}
-            <SignInPanel app="partner" />
+            <SignInPanel target={signInTarget} />
             <Text style={[type.footnote, { color: colors.textTertiary, textAlign: 'center' }]}>
               Use the Google account or email address of your approved shop.
             </Text>

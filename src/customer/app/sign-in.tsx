@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
-import { sessionStore, signIn } from '@/customer/lib/session';
+import { sessionStore, signIn, signInTarget } from '@/customer/lib/session';
 import { SignInPanel } from '@/shared/components/SignInPanel';
 import { Banner, Body, Screen } from '@/shared/components/ui';
 import { useStore } from '@/shared/store';
@@ -35,7 +35,7 @@ export default function SignInScreen() {
         <Body>Upload files, pay and follow your orders. New here? Signing in creates your account.</Body>
       </View>
       {session.message && session.status === 'signed-out' ? <Banner tone="info" title={session.message} /> : null}
-      <SignInPanel app="customer" websiteSignIn={signIn} />
+      <SignInPanel target={signInTarget} websiteSignIn={signIn} />
     </Screen>
   );
 }
