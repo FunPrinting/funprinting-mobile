@@ -43,13 +43,17 @@ cleartext HTTP allowed for that, which release builds do not have).
 | `/order/checkout` | Contact details, pickup at shop / pickup point / home delivery (optional map pin with address search), pickup slot, online or cash at pickup, the shop's price before paying |
 | `/payment/[ref]` | Opens the Razorpay payment link and waits for `/api/payments/<ref>` to be paid |
 | `/orders`, `/orders/[id]` | My orders; order detail with progress, pickup time, shop contact, Chat with shop, Complete payment, pickup confirmation |
-| `/account` | Sign in, sign out, email, order notifications |
-| `/callback` | `funprinting://callback` sign-in return |
+| `/account` | Sign in (Google or email code), sign out, email, order notifications |
+| `/sign-in` | Sign-in screen opened from screens that need an account (modal; closes itself once signed in) |
+| `/callback` | `funprinting://callback` website (PKCE) sign-in return |
+| `/auth/callback` | `funprinting://auth/callback` Google browser sign-in return |
 
 ## Server APIs used
 
-Customer sign-in (browser + PKCE S256, `src/customer/lib/session.ts`, `src/customer/lib/pkce.ts`, `src/shared/auth/tokens.ts`):
-`/customer/app-auth`, `POST /api/customer/device-auth/token | refresh | logout`, `GET /api/customer/me`.
+Customer sign-in: Google (native on Android, browser on iOS) or an email code, see README "Sign-in" and FunPrinting-Web
+`docs/APP_SIGNIN.md` (`src/shared/auth/appSignIn.ts`). Last fallback, "Sign in with the website": browser + PKCE S256
+(`src/customer/lib/session.ts`, `src/customer/lib/pkce.ts`), `/customer/app-auth`, `POST /api/customer/device-auth/token`.
+Refresh and sign-out for all methods: `POST /api/customer/device-auth/refresh | logout` (`src/shared/auth/tokens.ts`), `GET /api/customer/me`.
 Every customer call sends `Authorization: Bearer <accessToken>`; tokens are in SecureStore.
 
 Orders: `GET /api/shops/{code}`, `GET /api/partners/nearby`, `POST /api/upload-presign` → PUT to R2 →
