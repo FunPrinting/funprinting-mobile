@@ -10,6 +10,9 @@
  *   POST /api/customer/device-auth/logout  (bearer)
  *   GET  /api/customer/me                  (bearer)
  *
+ * Email code and Google sign-in (src/shared/auth/appSignIn.ts, FunPrinting-Web docs/APP_SIGNIN.md) return the
+ * same tokens; they are stored here through signedInWith(), under the same key, so refresh is unchanged.
+ *
  * Tokens live in SecureStore (Keychain / Android Keystore), this device only.
  * Refresh logic is in tokens.ts (single-flight, sign-out when the server rejects it).
  */
@@ -23,6 +26,7 @@ import { base64url } from '../../shared/encoding';
 import { buildAuthUrl, challengeFromDigest, checkCallback, REDIRECT_URI, verifierFromBytes } from './pkce';
 import { createStore } from '../../shared/store';
 import { createTokenManager, NotSignedInError, TOKEN_PATH, tokensFromResponse, type CustomerUser, type Tokens } from '../../shared/auth/tokens';
+import { customerTokensFromSignIn } from '../../shared/auth/appSignInCore';
 
 export { NotSignedInError };
 
@@ -98,6 +102,13 @@ export async function signIn(): Promise<SignInResult> {
   } catch {
     return { ok: false, error: 'Could not reach FunPrinting. Check your internet connection.' };
   }
+}
+
+/** Stores the success body of an app sign-in (email code or Google) as this app's session. Throws on a bad body. */
+export async function signedInWith(data: unknown) {
+  const next = customerTokensFromSignIn(data, Date.now());
+  await tokens.signedIn(next);
+  sessionStore.set({ status: 'signed-in', user: next.user, message: undefined });
 }
 
 const beforeSignOut = new Set<() => Promise<void>>();

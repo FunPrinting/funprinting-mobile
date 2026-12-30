@@ -1,6 +1,10 @@
 /**
- * Partner sign-in (one-time code + PKCE), token storage and API calls.
- * Server side: FunPrinting-Web docs/PARTNER_AUTH.md.
+ * Partner sign-in, token storage and API calls.
+ * Server side: FunPrinting-Web docs/PARTNER_AUTH.md and docs/APP_SIGNIN.md.
+ *
+ * - The sign-in screen uses Google or an email code (src/shared/auth/appSignIn.ts); their success body has the
+ *   same snake_case fields as the token endpoint and is stored here through signedInWith(), same key and shape.
+ *   signIn() below is the older browser sign-in (PKCE through /partner/desktop-auth), still supported.
  *
  * - The browser sign-in returns only a one-time code; tokens are fetched with the
  *   PKCE verifier, so a code intercepted from the redirect is useless.
@@ -14,9 +18,11 @@ import * as Linking from 'expo-linking';
 import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { Platform } from 'react-native';
-import { fetchWeb, resolveReachableWebUrl } from './config';
+import { fetchWeb, resolveReachableWebUrl, setActiveWebUrl } from './config';
 import { base64ToBase64url, base64url, safeEqual } from '../../shared/encoding';
 import { createStore } from '../../shared/store';
+import { partnerTokensFromSignIn, type PartnerTokens } from '../../shared/auth/appSignInCore';
+import { getActiveWebUrl as sharedActiveWebUrl } from '../../shared/config';
 
 const KEY = 'fp.session.v2';
 const LEGACY_KEYS = ['partnerId', 'token'];
@@ -24,14 +30,7 @@ const STORE_OPTS: SecureStore.SecureStoreOptions = { keychainAccessible: SecureS
 const REFRESH_MARGIN_MS = 60_000;
 const TIMEOUT_MS = 20_000;
 
-type Tokens = {
-  accessToken: string;
-  accessExpiresAt: number;
-  refreshToken: string;
-  refreshExpiresAt?: number;
-  deviceId: string;
-  partnerId: string;
-};
+type Tokens = PartnerTokens;
 
 export type SessionState = { status: 'loading' | 'signed-out' | 'signed-in'; partnerId?: string; deviceId?: string; message?: string };
 
@@ -168,6 +167,17 @@ export async function signIn(): Promise<{ ok: true } | { ok: false; error?: stri
   } catch {
     return { ok: false, error: 'Could not reach FunPrinting. Check your internet connection.' };
   }
+}
+
+/**
+ * Stores the success body of an app sign-in (email code or Google) as this app's session. Throws on a bad body.
+ * The sign-in went through the shared address list (src/shared/config.ts); later partner calls start at that host.
+ */
+export async function signedInWith(data: unknown) {
+  const next = partnerTokensFromSignIn(data, Date.now());
+  await save(next);
+  setActiveWebUrl(sharedActiveWebUrl());
+  sessionStore.set({ status: 'signed-in', partnerId: next.partnerId, deviceId: next.deviceId, message: undefined });
 }
 
 // ── Tokens ──────────────────────────────────────────────────────────────
