@@ -44,9 +44,10 @@ Both apps sign in the same way (server contract: FunPrinting-Web `docs/APP_SIGNI
 | **Sign in with the website** (customer app only, last fallback) | The older PKCE sign-in through `/customer/app-auth` |
 
 After the user has seen Google's picker, an error is shown with its reason and "Use the browser instead" is offered;
-the browser never opens on its own then (same rule as CampusFleet). The Partner app shows "Register your shop"
-(`<web>/partner`) for an account without a shop (`not_a_partner`) and a waiting message while the shop is not
-approved (`partner_pending_approval`). Every method returns each app's existing tokens, stored under the existing
+the browser never opens on its own then (same rule as CampusFleet). For an account without a shop (`not_a_partner`) the
+Partner app opens in-app registration when the server sends an `onboardingToken` (docs/PARTNER_APP.md, "Registering a
+shop"), otherwise "Register your shop" (`<web>/partner`); it shows a waiting message while the shop is not approved
+(`partner_pending_approval`). Every method returns each app's existing tokens, stored under the existing
 SecureStore keys (`fp.customer.session.v1`, `fp.session.v2`), so refresh, sign-out and already signed-in phones are
 unchanged.
 
