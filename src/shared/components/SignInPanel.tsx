@@ -4,6 +4,8 @@
  *   "Email me a code"       email → 6-digit code, resend after 30 s
  * After a native Google error it offers "Use the browser instead". The partner errors not_a_partner and
  * partner_pending_approval link to the website (register the shop / its dashboard).
+ * `onError` lets the app handle an error itself (partner: not_a_partner with an onboarding token opens registration);
+ * when it returns true the panel shows nothing.
  * `websiteSignIn` (customer app) adds the older browser sign-in through the website as a last fallback.
  */
 import * as WebBrowser from 'expo-web-browser';
@@ -21,11 +23,14 @@ export function SignInPanel({
   target,
   onSignedIn,
   websiteSignIn,
+  onError,
 }: {
   /** The app and its session store (signInTarget from that app's lib/session.ts). */
   target: SignInTarget;
   onSignedIn?: () => void;
   websiteSignIn?: () => Promise<{ ok: true } | { ok: false; error?: string }>;
+  /** Return true when the app handled the error (the panel then shows nothing). */
+  onError?: (error: SignInError) => boolean;
 }) {
   const { colors } = useTheme();
   const [step, setStep] = useState<'start' | 'code'>('start');
@@ -59,6 +64,7 @@ export function SignInPanel({
         onSignedIn?.();
         return true;
       }
+      if (r.error && onError?.(r.error)) return false;
       if (mounted.current && r.error) setError(r.error);
       return false;
     } finally {

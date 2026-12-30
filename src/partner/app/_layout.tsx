@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
+import { onboardingStore } from '@/partner/lib/onboardingClient';
 import { stationStore } from '@/partner/lib/printStation';
 import { useNotificationTaps } from '@/partner/lib/push';
 import { useAppServices } from '@/partner/lib/services';
@@ -14,6 +15,7 @@ export default function RootLayout() {
   const session = useAppServices();
   const { colors } = useTheme();
   const station = useStore(stationStore);
+  const onboarding = useStore(onboardingStore);
   useEffect(() => checkOnLaunch('partner'), []);
   // Tapped notifications open their screen once the signed-in tabs are mounted
   useNotificationTaps(session.status === 'signed-in');
@@ -21,6 +23,8 @@ export default function RootLayout() {
   if (session.status === 'loading') return <View style={{ flex: 1, backgroundColor: colors.background }} />;
 
   const signedIn = session.status === 'signed-in';
+  // Registering a shop: the register stack stays up after register() signs in, until the done screen
+  const registering = onboarding.active;
   return (
     <>
       <StatusBar style="auto" />
@@ -29,11 +33,14 @@ export default function RootLayout() {
         come before callback, or the app opens on the callback screen (a spinner) and stays there.
       */}
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-        <Stack.Protected guard={signedIn}>
+        <Stack.Protected guard={signedIn && !registering}>
           <Stack.Screen name="(tabs)" />
         </Stack.Protected>
-        <Stack.Protected guard={!signedIn}>
+        <Stack.Protected guard={!signedIn && !registering}>
           <Stack.Screen name="sign-in" />
+        </Stack.Protected>
+        <Stack.Protected guard={registering}>
+          <Stack.Screen name="register" />
         </Stack.Protected>
         {/* Sign-in callbacks (funprintingpartner://callback and ://auth/callback): reachable either way, then move on */}
         <Stack.Screen name="callback" options={{ animation: 'none' }} />

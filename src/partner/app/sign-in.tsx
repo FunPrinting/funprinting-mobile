@@ -1,6 +1,9 @@
 import { Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { parseNotAPartner } from '@/partner/lib/onboarding';
+import { startOnboarding } from '@/partner/lib/onboardingClient';
 import { sessionStore, signInTarget } from '@/partner/lib/session';
+import type { SignInError } from '@/shared/auth/appSignInCore';
 import { SignInPanel } from '@/shared/components/SignInPanel';
 import { Banner, Icon, type IconName } from '@/shared/components/ui';
 import { useStore } from '@/shared/store';
@@ -14,9 +17,21 @@ const POINTS: { icon: IconName; text: string }[] = [
 
 /**
  * Partner sign-in: Google (native picker on Android, browser on iOS) or an email code (src/shared/components/SignInPanel).
- * Accounts without a shop see "Register your shop" (<web>/partner); shops not approved yet see a waiting message.
+ * Accounts without a shop register in the app (register/, when the server sends an onboarding token; older servers:
+ * "Register your shop" on <web>/partner). Shops not approved yet see a waiting message.
  * Once signed in, the root layout's Stack.Protected switches to the tabs.
  */
+/** not_a_partner with an onboarding token → the register screens (the root layout shows them while onboarding is active). */
+function handleSignInError(error: SignInError): boolean {
+  if (error.code !== 'not_a_partner') return false;
+  const ticket = parseNotAPartner(error.details);
+  if (!ticket) return false;
+  sessionStore.set({ message: undefined });
+  // The root layout's guards move from sign-in to register/
+  startOnboarding(ticket);
+  return true;
+}
+
 export default function SignIn() {
   const { colors } = useTheme();
   const session = useStore(sessionStore);
@@ -43,9 +58,9 @@ export default function SignIn() {
 
           <View style={{ gap: space.md }}>
             {session.message ? <Banner tone="info" title={session.message} /> : null}
-            <SignInPanel target={signInTarget} />
+            <SignInPanel target={signInTarget} onError={handleSignInError} />
             <Text style={[type.footnote, { color: colors.textTertiary, textAlign: 'center' }]}>
-              Use the Google account or email address of your approved shop.
+              New to FunPrinting? Sign in with Google or your email, then register your shop.
             </Text>
           </View>
         </ScrollView>

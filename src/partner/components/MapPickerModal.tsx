@@ -8,12 +8,13 @@
  * error), the map area becomes latitude / longitude fields; search and GPS still work.
  */
 import * as Location from 'expo-location';
-import React, { Component, useEffect, useRef, useState } from 'react';
+import React, { Component, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Modal, Platform, Pressable, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Banner, Body, Button, Field, Icon } from '@/shared/components/ui';
 import { makeGeoApi, type GeoResult } from '@/shared/maps/geocode';
 import { api } from '@/partner/lib/session';
+import type { ApiCall } from '@/shared/api';
 import { radius, space, TOUCH, type, useTheme } from '@/shared/theme';
 
 type MapLibreModule = typeof import('@maplibre/maplibre-react-native');
@@ -37,7 +38,6 @@ export const MAP_STYLES = {
 const ATTRIBUTION = '© OpenFreeMap © OpenMapTiles © OpenStreetMap contributors';
 const FALLBACK_CENTER: MapPoint = { latitude: 28.6139, longitude: 77.209 };
 
-const geo = makeGeoApi(api);
 
 const validPoint = (p: MapPoint | undefined): p is MapPoint =>
   !!p && Number.isFinite(p.latitude) && Number.isFinite(p.longitude) && Math.abs(p.latitude) <= 90 && Math.abs(p.longitude) <= 180 && !(p.latitude === 0 && p.longitude === 0);
@@ -63,6 +63,8 @@ type ModalProps = {
   shopPin?: MapPoint;
   onConfirm: (point: MapPoint) => void;
   onClose: () => void;
+  /** How geocoder requests are sent; default the partner session. Registration passes an unauthenticated call. */
+  geoCall?: ApiCall;
 };
 
 export function MapPickerModal(props: ModalProps) {
@@ -70,8 +72,9 @@ export function MapPickerModal(props: ModalProps) {
   return <MapPickerContent {...props} />;
 }
 
-function MapPickerContent({ title, initialPoint, shopPin, onConfirm, onClose }: Omit<ModalProps, 'visible'>) {
+function MapPickerContent({ title, initialPoint, shopPin, onConfirm, onClose, geoCall }: Omit<ModalProps, 'visible'>) {
   const { colors, dark } = useTheme();
+  const geo = useMemo(() => makeGeoApi(geoCall ?? api), [geoCall]);
   const cameraRef = useRef<CameraRef | null>(null);
   const [start] = useState<MapPoint>(() => (validPoint(initialPoint) ? initialPoint : FALLBACK_CENTER));
   const [pin, setPin] = useState<MapPoint>(start);
@@ -95,7 +98,7 @@ function MapPickerContent({ title, initialPoint, shopPin, onConfirm, onClose }: 
       live = false;
       clearTimeout(t);
     };
-  }, [pin]);
+  }, [pin, geo]);
 
   const placePin = (next: MapPoint) => setPin(round6(next));
 

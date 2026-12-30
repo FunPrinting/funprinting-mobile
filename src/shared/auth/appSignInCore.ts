@@ -100,6 +100,11 @@ export type SignInError = {
   applyPath?: '/partner' | '/partner/dashboard';
   /** Native Google failed in a way the browser flow may not: offer "Use the browser instead". */
   offerBrowser?: boolean;
+  /**
+   * not_a_partner only: the server body, so the partner app can start in-app registration when it carries an
+   * onboardingToken (src/partner/lib/onboarding.ts parseNotAPartner). Memory only; never stored or logged.
+   */
+  details?: Record<string, unknown>;
 };
 
 function retryText(seconds: unknown): string {
@@ -116,7 +121,12 @@ export function describeSignInError(status: number, data: any, method: SignInMet
   const google = method !== 'otp';
   switch (code) {
     case 'not_a_partner':
-      return { code, applyPath: '/partner', message: 'This account has no print shop on FunPrinting yet. Register your shop on the website, then sign in here.' };
+      return {
+        code,
+        applyPath: '/partner',
+        message: 'This account has no print shop on FunPrinting yet. Register your shop on the website, then sign in here.',
+        ...(data && typeof data === 'object' ? { details: data as Record<string, unknown> } : {}),
+      };
     case 'partner_pending_approval':
       return { code, applyPath: '/partner/dashboard', message: 'Your shop is waiting for approval. You can sign in here once FunPrinting has approved it.' };
     case 'partner_inactive':
