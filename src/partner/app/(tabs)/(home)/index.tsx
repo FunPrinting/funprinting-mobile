@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, Text, View } from 'react-native';
 import { JobCard } from '@/partner/components/JobCard';
 import { JobTools } from '@/partner/components/JobTools';
@@ -8,6 +8,7 @@ import { Banner, Body, Button, Card, EmptyState, Pill, Screen, Section } from '@
 import { connectionStore } from '@/partner/lib/connection';
 import { groupJobs, needsShopAction, type Job } from '@/partner/lib/jobLogic';
 import { jobAction, jobsStore, syncJobs } from '@/partner/lib/jobs';
+import { loadPayout, loadShopStatus, payoutStore, shopStatusStore } from '@/partner/lib/onboardingClient';
 import { stationStore } from '@/partner/lib/printStation';
 import { sessionStore } from '@/partner/lib/session';
 import { settingsStore } from '@/partner/lib/settings';
@@ -86,6 +87,33 @@ function StatusCard() {
   );
 }
 
+/** Waiting for approval, and no payout details yet (GET /api/partner/profile, GET /api/partner/payout). */
+function OnboardingBanners() {
+  const { pendingApproval } = useStore(shopStatusStore);
+  const payout = useStore(payoutStore);
+  useFocusEffect(
+    useCallback(() => {
+      void loadShopStatus();
+      void loadPayout();
+    }, [])
+  );
+  return (
+    <>
+      {pendingApproval ? (
+        <Banner tone="warning" title="Your shop is waiting for approval" message="FunPrinting checks new shops, usually within a day. Customers can order once it is approved." />
+      ) : null}
+      {payout.loaded && !payout.payout ? (
+        <Banner
+          tone="info"
+          title="Add UPI or bank to accept online payments"
+          message="Cash (COD) orders work without it."
+          action={<Button variant="plain" title="Add payout details" onPress={() => router.push('/settings/payout')} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />}
+        />
+      ) : null}
+    </>
+  );
+}
+
 export default function JobsScreen() {
   const { jobs, loaded, error } = useStore(jobsStore);
   const { deviceId } = useStore(sessionStore);
@@ -121,6 +149,7 @@ export default function JobsScreen() {
   return (
     <Screen refreshing={refreshing} onRefresh={onRefresh}>
       <StatusCard />
+      <OnboardingBanners />
       {error ? <Banner tone="warning" title="Can't reach FunPrinting" message={`${error}. Pull down to try again.`} /> : null}
       {station.lastError && station.cooldownUntil ? (
         <Banner tone="danger" title="The last print failed" message={`${station.lastError}. The order went back to your queue; the next one starts in 2 minutes.`} />

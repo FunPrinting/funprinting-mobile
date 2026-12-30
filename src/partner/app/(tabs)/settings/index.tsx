@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import { requestNotificationPermission } from '../../../../../modules/printer-discovery';
 import PrinterSetup from '@/partner/components/PrinterSetup';
+import { PayoutSection } from '@/partner/components/PayoutSection';
 import { PushSettingsSection } from '@/partner/components/PushSettings';
 import { Button, Card, PickerRow, Row, Screen, Section, SwitchRow } from '@/shared/components/ui';
 import { getActiveWebUrl } from '@/partner/lib/config';
@@ -137,6 +138,7 @@ export default function SettingsScreen() {
           </Card>
         </Section>
       ) : null}
+      <PayoutSection />
       <PushSettingsSection />
 
       {settings.mode === 'station' ? <PrinterSetup /> : null}

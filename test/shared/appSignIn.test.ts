@@ -116,6 +116,13 @@ test('partner errors: not_a_partner links to /partner, pending approval to the d
   assert.match(describeSignInError(426, { code: 'upgrade_required' }, 'otp').message, /Update the app/);
 });
 
+test('not_a_partner keeps the server body (onboarding token) for the partner app; other errors do not', () => {
+  const body = { success: false, code: 'not_a_partner', error: 'x', applyUrl: '/partner', onboardingToken: 'tok', email: 'a@b.in', name: null };
+  const a = describeSignInError(403, body, 'otp');
+  assert.equal(a.details?.onboardingToken, 'tok');
+  assert.equal(a.applyPath, '/partner');
+  assert.equal(describeSignInError(403, { code: 'partner_pending_approval', onboardingToken: 'tok' }, 'otp').details, undefined);
+});
 test('Google server codes: browser offered only where it can help', () => {
   for (const c of ['wrong_audience', 'invalid', 'keys_unavailable']) assert.equal(describeSignInError(401, { code: c }, 'google-native').offerBrowser, true, c);
   for (const c of ['expired', 'email_not_verified', 'not_configured', 'not_a_partner']) assert.ok(!describeSignInError(401, { code: c }, 'google-native').offerBrowser, c);
