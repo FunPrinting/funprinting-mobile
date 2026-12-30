@@ -35,8 +35,9 @@ export default function RootLayout() {
         <Stack.Protected guard={!signedIn}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
-        {/* OAuth callback (funprintingpartner://callback): reachable either way, then moves on */}
+        {/* Sign-in callbacks (funprintingpartner://callback and ://auth/callback): reachable either way, then move on */}
         <Stack.Screen name="callback" options={{ animation: 'none' }} />
+        <Stack.Screen name="auth/callback" options={{ animation: 'none' }} />
       </Stack>
       {/* Never restarts or installs while this phone is printing a job */}
       <UpdateBanner app="partner" appName="FunPrinting Partner" blocked={Boolean(station.current)} />
