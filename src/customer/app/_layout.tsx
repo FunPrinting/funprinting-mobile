@@ -65,7 +65,9 @@ export default function RootLayout() {
         <Stack.Screen name="orders/index" options={{ title: 'My orders' }} />
         <Stack.Screen name="orders/[id]" options={{ title: 'Order' }} />
         <Stack.Screen name="account" options={{ title: 'Account' }} />
+        <Stack.Screen name="sign-in" options={{ title: 'Sign in', presentation: 'modal' }} />
         <Stack.Screen name="callback" options={{ headerShown: false, animation: 'none' }} />
+        <Stack.Screen name="auth/callback" options={{ headerShown: false, animation: 'none' }} />
       </Stack>
       <NotificationRouter />
       {/* Not during checkout or payment: a restart there could lose the order or the payment page */}

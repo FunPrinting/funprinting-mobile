@@ -3,12 +3,11 @@
  * and the sign-in gate for screens that need an account.
  */
 import * as Haptics from 'expo-haptics';
-import { useState } from 'react';
+import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Banner, Button, Card, Icon, type IconName } from '@/shared/components/ui';
 import type { CatalogProduct } from '@/customer/lib/catalog';
 import { formatRupees } from '@/customer/lib/checkout';
-import { signIn } from '@/customer/lib/session';
 import { radius, space, TOUCH, type, useTheme } from '@/shared/theme';
 
 const tap = () => Haptics.selectionAsync().catch(() => undefined);
@@ -157,25 +156,13 @@ export function ServiceCard({ product, selected, onPress }: { product: CatalogPr
 /** Shown instead of a screen's content when it needs a signed-in customer. */
 export function SignInGate({ reason }: { reason: string }) {
   const { colors } = useTheme();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
   return (
     <Card>
       <Icon name={{ ios: 'person.crop.circle', android: 'account_circle' }} size={32} color={colors.primary} />
       <Text style={[type.headline, { color: colors.text }]}>Sign in to continue</Text>
       <Text style={[type.subhead, { color: colors.textSecondary }]}>{reason}</Text>
-      {error ? <Banner tone="danger" title="Sign-in failed" message={error} /> : null}
-      <Button
-        title="Sign in"
-        loading={busy}
-        onPress={async () => {
-          setBusy(true);
-          setError(undefined);
-          const r = await signIn();
-          setBusy(false);
-          if (!r.ok && r.error) setError(r.error);
-        }}
-      />
+      {/* Google or an email code (sign-in screen); it closes itself and this screen shows its content */}
+      <Button title="Sign in" onPress={() => router.push('/sign-in')} />
     </Card>
   );
 }
