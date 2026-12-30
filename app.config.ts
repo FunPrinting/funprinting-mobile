@@ -44,6 +44,20 @@ const GOOGLE_SERVICES = fs.existsSync(path.join(__dirname, "google-services.json
   ? { googleServicesFile: "./google-services.json" }
   : {};
 
+/**
+ * Native Google sign-in (Android account picker, react-native-nitro-google-signin): the WEB OAuth client id the
+ * server checks as the ID token audience (FunPrinting-Web GOOGLE_CLIENT_ID, docs/APP_SIGNIN.md). Public, not a
+ * secret. Override with EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID; anything that is not a Google client id is ignored.
+ * No config plugin for the library: on Android it would only add the Google Services Gradle setup (Expo already
+ * applies it from android.googleServicesFile, and an explicit webClientId does not need it), and it throws when
+ * google-services.json is missing. The library is Android-only (react-native.config.js); iOS uses the browser.
+ */
+const DEFAULT_GOOGLE_WEB_CLIENT_ID = "200965617243-a0b1g7ocf607o2tg1p7uq6bt8k0flfs5.apps.googleusercontent.com";
+export const GOOGLE_WEB_CLIENT_ID = (() => {
+  const raw = (process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || "").trim();
+  return /^[\w-]+\.apps\.googleusercontent\.com$/.test(raw) ? raw : DEFAULT_GOOGLE_WEB_CLIENT_ID;
+})();
+
 function shared(): Omit<ExpoConfig, "name" | "slug"> {
   return {
     version: VERSION,
@@ -166,7 +180,7 @@ function customer(): ExpoConfig {
       ],
     },
     plugins,
-    extra: { appVariant: "customer" satisfies Variant, eas: { projectId: EAS_PROJECT_ID.customer } },
+    extra: { appVariant: "customer" satisfies Variant, googleWebClientId: GOOGLE_WEB_CLIENT_ID, eas: { projectId: EAS_PROJECT_ID.customer } },
   };
 }
 
@@ -222,7 +236,7 @@ function partner(): ExpoConfig {
       adaptiveIcon,
     },
     plugins,
-    extra: { appVariant: "partner" satisfies Variant, eas: { projectId: EAS_PROJECT_ID.partner } },
+    extra: { appVariant: "partner" satisfies Variant, googleWebClientId: GOOGLE_WEB_CLIENT_ID, eas: { projectId: EAS_PROJECT_ID.partner } },
   };
 }
 

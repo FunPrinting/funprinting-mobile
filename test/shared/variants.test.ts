@@ -18,7 +18,7 @@ type Config = {
   scheme: string;
   version: string;
   plugins: Plugin[];
-  extra?: { appVariant?: string };
+  extra?: { appVariant?: string; googleWebClientId?: string };
   runtimeVersion?: unknown;
   updates?: { url?: string; enabled?: boolean; checkAutomatically?: string; fallbackToCacheTimeout?: number; codeSigningCertificate?: string };
   ios: { bundleIdentifier: string; infoPlist?: Record<string, unknown>; associatedDomains?: string[] };
@@ -113,6 +113,12 @@ test('both apps get OTA updates from their own manifest URL, runtime = native fi
   }
 });
 
+test('both apps carry the web OAuth client id for native Google sign-in', { timeout: 120_000 }, async () => {
+  const [c, p] = await configs;
+  const expected = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.trim() || '200965617243-a0b1g7ocf607o2tg1p7uq6bt8k0flfs5.apps.googleusercontent.com';
+  assert.equal(c.extra?.googleWebClientId, expected);
+  assert.equal(p.extra?.googleWebClientId, expected);
+});
 test('version and versionCode come from APP_VERSION / APP_VERSION_CODE', { timeout: 120_000 }, async () => {
   const { stdout } = await run('npx', ['expo', 'config', '--type', 'public', '--json'], {
     cwd: root,
