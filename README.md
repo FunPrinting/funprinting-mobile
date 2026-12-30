@@ -27,9 +27,49 @@ APP_VARIANT=customer npx expo export --platform android --output-dir /tmp/fpm-c 
 `app.config.ts` and `plugins/`. Switching variants needs `npx expo prebuild --clean`.
 Add packages with `npx expo install <package>`.
 
-Environment: `EXPO_PUBLIC_WEB_URL` / `EXPO_PUBLIC_WEB_URLS` (website and API, with failover), and for the
-Partner app `EXPO_PUBLIC_WSS_URL` (job socket). `APP_VERSION` / `APP_VERSION_CODE` override the shared version
+Environment: `EXPO_PUBLIC_WEB_URL` / `EXPO_PUBLIC_WEB_URLS` (website and API, with failover),
+`EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` (see [Sign-in](#sign-in)), and for the Partner app `EXPO_PUBLIC_WSS_URL` (job socket). `APP_VERSION` / `APP_VERSION_CODE` override the shared version
 (default `2.0.0` / `200000`).
+
+## Sign-in
+
+Both apps sign in the same way (server contract: FunPrinting-Web `docs/APP_SIGNIN.md`; code:
+`src/shared/auth/appSignIn.ts`, pure parts in `appSignInCore.ts`, form in `src/shared/components/SignInPanel.tsx`):
+
+| Method | How |
+|---|---|
+| **Continue with Google** (Android) | Native account picker (Credential Manager, `react-native-nitro-google-signin`) gives a Google ID token; `POST /api/mobile/auth/google/native` |
+| **Continue with Google** (iOS, or Android when the picker cannot run) | Browser: `GET /api/mobile/auth/google/start` → `funprinting://auth/callback` / `funprintingpartner://auth/callback` (state checked) → `POST /api/mobile/auth/google/exchange` |
+| **Email me a code** | `POST /api/auth/send-otp { purpose: 'app_signin' }`, then the 6-digit code to `POST /api/mobile/auth/verify-otp`; resend after 30 s |
+| **Sign in with the website** (customer app only, last fallback) | The older PKCE sign-in through `/customer/app-auth` |
+
+After the user has seen Google's picker, an error is shown with its reason and "Use the browser instead" is offered;
+the browser never opens on its own then (same rule as CampusFleet). The Partner app shows "Register your shop"
+(`<web>/partner`) for an account without a shop (`not_a_partner`) and a waiting message while the shop is not
+approved (`partner_pending_approval`). Every method returns each app's existing tokens, stored under the existing
+SecureStore keys (`fp.customer.session.v1`, `fp.session.v2`), so refresh, sign-out and already signed-in phones are
+unchanged.
+
+The native Google library is linked on **Android only** (`react-native.config.js`); iOS uses the browser. Adding or
+updating it is a native change, so it ships in a new APK, not as an OTA update. It needs no config plugin: the app
+passes the web client id explicitly.
+
+Google Cloud setup (project of the web OAuth client
+`200965617243-a0b1g7ocf607o2tg1p7uq6bt8k0flfs5.apps.googleusercontent.com`, the server's `GOOGLE_CLIENT_ID`):
+
+- The app sends that **web** client id as `webClientId` (`app.config.ts` `extra.googleWebClientId`; override with
+  `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`, which must equal the server's `GOOGLE_CLIENT_ID`, otherwise `wrong_audience`).
+- Create one **Android** OAuth client per app in the same project:
+  - package `com.funprinting.customer`, SHA-1 `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`
+  - package `com.funprinting.partner`, SHA-1 `5E:8F:16:06:2E:A3:CD:2C:4A:0D:54:78:76:BA:A6:F3:8C:AB:F6:25`
+
+  That SHA-1 is the key the APKs are signed with today (see [Releasing](#releasing)). When the signing key changes,
+  add the new key's SHA-1 too. Without a matching Android client the picker fails with `DEVELOPER_ERROR`; the app
+  then explains it and offers the browser and the email code.
+- The Android client ids are never used in the app or sent to the server.
+
+Native Google sign-in can only be tested on a phone with a build that contains the library (`npm run
+android:customer` / `android:partner`, or a release APK); not in Expo Go.
 
 ## CI
 
