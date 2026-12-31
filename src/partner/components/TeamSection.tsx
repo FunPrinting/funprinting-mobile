@@ -26,7 +26,6 @@ export function TeamSection() {
       void loadTeam();
     }, [])
   );
-  // An older server without teams: show nothing
   if (!team) {
     // Before the first answer, or an older server without teams (no role either): show nothing
     if (!error || !role) return null;

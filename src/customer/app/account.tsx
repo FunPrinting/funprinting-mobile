@@ -4,12 +4,18 @@ import { Alert, Image, StyleSheet, Text, View } from 'react-native';
 import { PushSettingsRow } from '@/customer/components/PushPrompt';
 import { Banner, Body, Button, Card, Row, Screen, Section } from '@/shared/components/ui';
 import { getActiveWebUrl } from '@/shared/config';
-import { refreshMe, sessionStore, signIn, signInTarget, signOut } from '@/customer/lib/session';
+import { deleteAccount, refreshMe, sessionStore, signIn, signInTarget, signOut } from '@/customer/lib/session';
+import { DeleteAccountRow, DeletionHelpRow } from '@/shared/components/DangerZone';
 import { SignInPanel } from '@/shared/components/SignInPanel';
 import { useStore } from '@/shared/store';
 import { AppUpdateSection } from '@/shared/updates/AppUpdateSection';
 import { space, type, useTheme } from '@/shared/theme';
 
+const DELETE_EXPLANATION = [
+  'Deletes your sign-in, name, email and phone, your saved drafts and your chats with shops. You are signed out on every device.',
+  'Past orders are kept, anonymised, for the shops’ tax records.',
+  'You can’t delete your account while an order is in progress.',
+];
 export default function Account() {
   const { colors } = useTheme();
   const session = useStore(sessionStore);
@@ -57,6 +63,12 @@ export default function Account() {
             <PushSettingsRow />
           </Section>
           <Button title="Sign out" variant="destructive" loading={busy} onPress={onSignOut} />
+          <Section title="Delete" footer="Deleting can’t be undone.">
+            <Card>
+              <DeleteAccountRow first explanation={DELETE_EXPLANATION} onDelete={deleteAccount} />
+              <DeletionHelpRow webBase={getActiveWebUrl()} />
+            </Card>
+          </Section>
         </>
       ) : (
         <SignInPanel target={signInTarget} websiteSignIn={signIn} />

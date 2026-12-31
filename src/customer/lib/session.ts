@@ -9,6 +9,7 @@
  *     → { accessToken, refreshToken, expiresIn: 900, user: { id, email, name } }
  *   POST /api/customer/device-auth/logout  (bearer)
  *   GET  /api/customer/me                  (bearer)
+ *   POST /api/account/delete { confirm: 'DELETE' } (bearer) → 200 { success: true }; then signed out here
  *
  * Email code and Google sign-in (src/shared/auth/appSignIn.ts, FunPrinting-Web docs/APP_SIGNIN.md) return the
  * same tokens; they are stored here through signedInWith(), under the same key, so refresh is unchanged.
@@ -28,6 +29,7 @@ import { createStore } from '../../shared/store';
 import { createTokenManager, NotSignedInError, TOKEN_PATH, tokensFromResponse, type CustomerUser, type Tokens } from '../../shared/auth/tokens';
 import { customerTokensFromSignIn } from '../../shared/auth/appSignInCore';
 import type { SignInTarget } from '../../shared/auth/appSignIn';
+import { ACCOUNT_DELETE_PATH, accountDeleteBody, describeDeleteResponse, NO_CONNECTION, type DeleteOutcome } from '../../shared/lib/accountDeletion';
 
 export { NotSignedInError };
 
@@ -136,6 +138,19 @@ export async function signOut() {
   await tokens.end('Signed out.');
 }
 
+/** POST /api/account/delete; on success the session ends on this phone (the server has revoked it already). */
+export async function deleteAccount(): Promise<DeleteOutcome> {
+  let r: DeleteOutcome;
+  try {
+    const res = await api(ACCOUNT_DELETE_PATH, { method: 'POST', body: accountDeleteBody(), timeoutMs: 30_000 });
+    r = describeDeleteResponse(res.status, res.data);
+  } catch (err) {
+    if (err instanceof NotSignedInError) return { ok: false, code: 'unauthorized', message: 'Your sign-in has ended. Sign in again, then try again.' };
+    return { ok: false, code: 'offline', message: NO_CONNECTION };
+  }
+  if (r.ok) await tokens.end('Your account was deleted.');
+  return r;
+}
 export function currentUser(): CustomerUser | undefined {
   return tokens.current()?.user;
 }
