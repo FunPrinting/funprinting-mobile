@@ -5,7 +5,10 @@ import { useCallback, useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { Banner, Body, Button, Card, Field, Icon, PickerRow, Row, Screen, Section, Stat, SwitchRow } from '@/shared/components/ui';
 import { MapPickerModal } from '@/partner/components/MapPickerModal';
+import { PhotoServicesSection } from '@/partner/components/PhotoServicesSection';
 import { ShopQrSection } from '@/partner/components/ShopQrSection';
+import { hasErrors, type FieldErrors } from '@/partner/lib/onboarding';
+import { parsePhotoForm, photoPayload, validatePhotoForm, type PhotoForm, type PhotoKey, type PhotoProfile } from '@/partner/lib/photoServices';
 import { api } from '@/partner/lib/session';
 import { space, type, useTheme } from '@/shared/theme';
 
@@ -50,6 +53,7 @@ type Profile = {
     delivery?: {
       enabled?: boolean;
     };
+    photo?: NonNullable<NonNullable<PhotoProfile['servicesOffered']>['photo']>;
   };
   delivery?: {
     courier?: { enabled?: boolean };
@@ -71,6 +75,7 @@ type Profile = {
     scanning?: number;
     photocopying?: { blackAndWhite?: number; color?: number };
     plasticFiles?: number;
+    photo?: NonNullable<NonNullable<PhotoProfile['pricing']>['photo']>;
   };
   phoneNumbers?: string[];
   location?: { coordinates?: [number, number] };
@@ -131,6 +136,9 @@ export default function ShopScreen() {
   
   const [plasticFilesEnabled, setPlasticFilesEnabled] = useState(false);
   const [plasticFilesPrice, setPlasticFilesPrice] = useState('');
+
+  const [photo, setPhoto] = useState<PhotoForm>(() => parsePhotoForm(null));
+  const [photoErrors, setPhotoErrors] = useState<FieldErrors<PhotoKey>>({});
   
   const [deliverySelfEnabled, setDeliverySelfEnabled] = useState(false);
   const [deliveryRadius, setDeliveryRadius] = useState('3');
@@ -218,6 +226,9 @@ export default function ShopScreen() {
       
       setPlasticFilesEnabled(partner.servicesOffered?.plasticFiles?.enabled ?? false);
       setPlasticFilesPrice(String(partner.pricing?.plasticFiles ?? ''));
+
+      setPhoto(parsePhotoForm(partner));
+      setPhotoErrors({});
       
       setDeliverySelfEnabled(partner.delivery?.self?.enabled ?? partner.servicesOffered?.delivery?.enabled ?? false);
       setDeliveryRadius(String(partner.delivery?.self?.radiusKm ?? 3));
@@ -326,6 +337,13 @@ export default function ShopScreen() {
       const n = parseFloat(s);
       return Number.isFinite(n) && n >= 0 ? n : fallback;
     };
+    const photoErrs = validatePhotoForm(photo);
+    setPhotoErrors(photoErrs);
+    if (hasErrors(photoErrs)) {
+      Alert.alert('Check photo prints', 'Enter a price per sheet for each photo service that is on.');
+      return;
+    }
+    const photoBody = photoPayload(photo);
     setSaving(true);
     const res = await api('/api/partner/profile', {
       method: 'POST',
@@ -352,6 +370,7 @@ export default function ShopScreen() {
           photocopying: { enabled: photocopyingEnabled, supportsColor: photocopyingColor },
           plasticFiles: { enabled: plasticFilesEnabled },
           delivery: { enabled: deliverySelfEnabled || deliveryCourierEnabled },
+          photo: photoBody.servicesOffered.photo,
           customServices: [],
         },
         delivery: {
@@ -399,6 +418,7 @@ export default function ShopScreen() {
             color: num(photocopyingPrices.color, 10),
           },
           plasticFiles: num(plasticFilesPrice, 10),
+          photo: photoBody.pricing.photo,
           customServices: [],
         },
         phoneNumbers: phones.map((p) => p.trim()).filter(Boolean),
@@ -640,6 +660,16 @@ export default function ShopScreen() {
               ) : null}
             </Card>
           </Section>
+
+          <PhotoServicesSection
+            form={photo}
+            errors={photoErrors}
+            onChange={(key, next) => {
+              setPhoto((f) => ({ ...f, [key]: next }));
+              setPhotoErrors((e) => ({ ...e, [key]: undefined }));
+              setDirty(true);
+            }}
+          />
 
           <Section title="Delivery channels" footer="Enable home delivery options for your shop.">
             <Card>
