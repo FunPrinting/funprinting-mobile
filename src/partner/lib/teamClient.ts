@@ -65,7 +65,9 @@ export async function loadTeam(): Promise<void> {
   const r = await teamCall('GET');
   if (!r.ok) teamStore.set({ error: r.message });
 }
-export const addMember = (email: string) => teamCall('POST', email);
+/** Sends an invitation (201), or sends it again with a new link and 7 days when the email already had one (200). */
+export const inviteMember = (email: string) => teamCall('POST', email);
+/** Removes a member, or cancels a pending invitation. */
 export const removeMember = (email: string) => teamCall('DELETE', email);
 /** A member removes their own email, then this phone signs out. */
 export async function leaveShop(ownEmail: string): Promise<TeamOutcome> {
