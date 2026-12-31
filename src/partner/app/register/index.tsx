@@ -3,13 +3,13 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 import { FieldError } from '@/partner/components/FieldError';
 import { hasErrors, validateShopDetails, type FieldErrors, type ShopDetailsInput } from '@/partner/lib/onboarding';
-import { cancelOnboarding, onboardingStore, saveShopStep } from '@/partner/lib/onboardingClient';
+import { cancelOnboarding, onboardingStore, saveShopStep, showInvitations } from '@/partner/lib/onboardingClient';
 import { Body, Button, Card, Field, Screen, Section } from '@/shared/components/ui';
 import { useStore } from '@/shared/store';
 
 /** Step 1: shop name, owner (prefilled from the sign-in name) and phone. */
 export default function ShopDetailsStep() {
-  const { ticket, shop } = useStore(onboardingStore);
+  const { ticket, shop, invites } = useStore(onboardingStore);
   const [shopName, setShopName] = useState(shop?.shopName ?? '');
   const [ownerName, setOwnerName] = useState(shop?.ownerName ?? ticket?.name ?? '');
   const [phone, setPhone] = useState(shop?.phone ?? '');
@@ -53,6 +53,7 @@ export default function ShopDetailsStep() {
           </Card>
         </Section>
         <Button title="Next" onPress={next} />
+        {invites.length ? <Button title="Back to invitations" variant="plain" onPress={showInvitations} /> : null}
         <Button title="Cancel" variant="plain" onPress={() => cancelOnboarding()} />
       </Screen>
     </KeyboardAvoidingView>

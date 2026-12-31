@@ -3,7 +3,8 @@
  *
  * - onboardingStore: the not_a_partner ticket (memory only) and whether the register screens are showing. The root
  *   layout keeps the register stack on screen while `active`, even after register() has signed the partner in, so
- *   the payout and done steps can run with the new session.
+ *   the payout and done steps can run with the new session. With team invitations (`invites`, invites.ts) it shows
+ *   the invitations screen first while `choosing`; accepting one signs in to that shop's team.
  * - payoutStore: the server's masked payout (never the raw values), shared by the Jobs banner and Settings.
  * - shopStatusStore: whether the shop is still waiting for approval (GET /api/partner/profile → partner.isActive);
  *   the same answer feeds profileStore (role, shop name) in teamClient.ts.
@@ -25,6 +26,7 @@ import {
   type RegisterOutcome,
   type ShopDetailsInput,
 } from './onboarding';
+import { describeAcceptResponse, describeDeclineResponse, INVITE_ACCEPT_PATH, INVITE_DECLINE_PATH, withoutInvitation, type Invitation, type InviteOutcome } from './invites';
 import { api, onSignedOut, sessionStore, signedInWith } from './session';
 import type { ApiCall } from '../../shared/api';
 import { createStore } from '../../shared/store';
@@ -35,16 +37,34 @@ const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
 
 // ── Register flow ───────────────────────────────────────────────────────
 
-type OnboardingState = { active: boolean; ticket: OnboardingTicket | null; shop: ShopDetailsInput | null };
-export const onboardingStore = createStore<OnboardingState>({ active: false, ticket: null, shop: null });
+type OnboardingState = {
+  active: boolean;
+  ticket: OnboardingTicket | null;
+  shop: ShopDetailsInput | null;
+  /** Team invitations for this email (from not_a_partner). */
+  invites: Invitation[];
+  /** The invitations screen is showing (instead of the register stack). */
+  choosing: boolean;
+};
+export const onboardingStore = createStore<OnboardingState>({ active: false, ticket: null, shop: null, invites: [], choosing: false });
 
-export function startOnboarding(ticket: OnboardingTicket) {
-  onboardingStore.set({ active: true, ticket, shop: null });
+export function startOnboarding(ticket: OnboardingTicket, invites: Invitation[] = []) {
+  onboardingStore.set({ active: true, ticket, shop: null, invites, choosing: invites.length > 0 });
 }
 
 /** Leaves the register screens (to the tabs when signed in, otherwise to sign-in). */
 export function finishOnboarding() {
-  onboardingStore.set({ active: false, ticket: null, shop: null });
+  onboardingStore.set({ active: false, ticket: null, shop: null, invites: [], choosing: false });
+}
+
+/** From the invitations screen to the register stack. */
+export function registerInstead() {
+  onboardingStore.set({ choosing: false });
+}
+
+/** From the register stack back to the invitations (while there are any). */
+export function showInvitations() {
+  if (onboardingStore.get().invites.length) onboardingStore.set({ choosing: true });
 }
 
 /** Back to sign-in, with `message` shown there. */
@@ -86,6 +106,68 @@ export async function registerShop(body: RegisterBody): Promise<RegisterOutcome>
     payoutStore.set({ loaded: true, payout: null });
   }
   return outcome;
+}
+
+// ── Team invitations ────────────────────────────────────────────────────
+
+async function inviteCall(path: string, id: string): Promise<{ status: number; data: unknown } | null> {
+  const token = onboardingStore.get().ticket?.token;
+  if (!token) return { status: 401, data: { code: 'invalid_token' } };
+  try {
+    const res = await fetchWeb(path, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-App-Platform': Platform.OS, 'X-App-Version': APP_VERSION },
+      body: JSON.stringify({ id }),
+      timeoutMs: TIMEOUT_MS,
+    });
+    return { status: res.status, data: await res.json().catch(() => ({})) };
+  } catch {
+    return null;
+  }
+}
+
+/** The onboarding token is no good any more: end onboarding and show the message on sign-in. */
+function backToSignIn(r: InviteOutcome) {
+  if (r.kind === 'sign_in_again') cancelOnboarding(r.message);
+}
+
+/**
+ * POST /api/partner/invites/accept with the onboarding token. On success the session is stored exactly like a
+ * sign-in or register (signedInWith), and the root layout opens the tabs of the shop that sent the invitation.
+ * A gone or expired invitation loses its card.
+ */
+export async function acceptInvitation(id: string): Promise<InviteOutcome> {
+  const res = await inviteCall(INVITE_ACCEPT_PATH, id);
+  if (!res) return { kind: 'error', message: NO_CONNECTION };
+  const r = describeAcceptResponse(res.status, res.data);
+  if (r.kind === 'ok') {
+    try {
+      await signedInWith(r.session);
+    } catch {
+      const failed: InviteOutcome = { kind: 'sign_in_again', message: 'You joined the shop, but signing in failed. Sign in again to open it.' };
+      backToSignIn(failed);
+      return failed;
+    }
+    // The token has done its job; keep nothing but the session
+    finishOnboarding();
+  } else if (r.kind === 'gone') {
+    onboardingStore.set({ invites: withoutInvitation(onboardingStore.get().invites, id).invites });
+  }
+  backToSignIn(r);
+  return r;
+}
+
+/** POST /api/partner/invites/decline; the card goes, and with none left the register stack shows. */
+export async function declineInvitation(id: string): Promise<InviteOutcome> {
+  const res = await inviteCall(INVITE_DECLINE_PATH, id);
+  if (!res) return { kind: 'error', message: NO_CONNECTION };
+  const r = describeDeclineResponse(res.status, res.data);
+  if (r.kind === 'declined') {
+    const { invites, next } = withoutInvitation(onboardingStore.get().invites, id);
+    onboardingStore.set({ invites, choosing: next === 'stay' });
+  }
+  backToSignIn(r);
+  return r;
 }
 
 /** Unauthenticated GET for the public geocoder routes, used before the partner has a session. */

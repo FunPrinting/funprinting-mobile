@@ -23,8 +23,10 @@ export default function RootLayout() {
   if (session.status === 'loading') return <View style={{ flex: 1, backgroundColor: colors.background }} />;
 
   const signedIn = session.status === 'signed-in';
-  // Registering a shop: the register stack stays up after register() signs in, until the done screen
+  // Registering a shop: the register stack stays up after register() signs in, until the done screen.
+  // With team invitations the invitations screen comes first (choosing); accepting one ends onboarding.
   const registering = onboarding.active;
+  const choosing = registering && onboarding.choosing;
   return (
     <>
       <StatusBar style="auto" />
@@ -39,7 +41,10 @@ export default function RootLayout() {
         <Stack.Protected guard={!signedIn && !registering}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
-        <Stack.Protected guard={registering}>
+        <Stack.Protected guard={choosing}>
+          <Stack.Screen name="invitations" />
+        </Stack.Protected>
+        <Stack.Protected guard={registering && !choosing}>
           <Stack.Screen name="register" />
         </Stack.Protected>
         {/* Sign-in callbacks (funprintingpartner://callback and ://auth/callback): reachable either way, then move on */}
