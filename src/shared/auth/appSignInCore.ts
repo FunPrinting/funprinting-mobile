@@ -209,6 +209,8 @@ export type PartnerTokens = {
   refreshExpiresAt?: number;
   deviceId: string;
   partnerId: string;
+  /** The signed-in person's email (app sign-in bodies carry `user`); used to leave a shop's team. */
+  email?: string;
 };
 
 /** Partner app: reads the snake_case fields the partner token endpoint returns, falling back to camelCase. */
@@ -231,5 +233,6 @@ export function partnerTokensFromSignIn(data: any, now: number): PartnerTokens {
     refreshExpiresAt: Number.isFinite(refreshMs) ? refreshMs : undefined,
     deviceId,
     partnerId,
+    ...(typeof data?.user?.email === 'string' && data.user.email.trim() ? { email: data.user.email.trim().toLowerCase() } : {}),
   };
 }

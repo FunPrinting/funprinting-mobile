@@ -9,6 +9,8 @@ import { connectionStore } from '@/partner/lib/connection';
 import { groupJobs, needsShopAction, type Job } from '@/partner/lib/jobLogic';
 import { jobAction, jobsStore, syncJobs } from '@/partner/lib/jobs';
 import { loadPayout, loadShopStatus, payoutStore, shopStatusStore } from '@/partner/lib/onboardingClient';
+import { canManage } from '@/partner/lib/team';
+import { profileStore } from '@/partner/lib/teamClient';
 import { stationStore } from '@/partner/lib/printStation';
 import { sessionStore } from '@/partner/lib/session';
 import { settingsStore } from '@/partner/lib/settings';
@@ -87,10 +89,11 @@ function StatusCard() {
   );
 }
 
-/** Waiting for approval, and no payout details yet (GET /api/partner/profile, GET /api/partner/payout). */
+/** Waiting for approval, and no payout details yet (owner only) (GET /api/partner/profile, GET /api/partner/payout). */
 function OnboardingBanners() {
   const { pendingApproval } = useStore(shopStatusStore);
   const payout = useStore(payoutStore);
+  const owner = canManage(useStore(profileStore).role);
   useFocusEffect(
     useCallback(() => {
       void loadShopStatus();
@@ -102,7 +105,7 @@ function OnboardingBanners() {
       {pendingApproval ? (
         <Banner tone="warning" title="Your shop is waiting for approval" message="FunPrinting checks new shops, usually within a day. Customers can order once it is approved." />
       ) : null}
-      {payout.loaded && !payout.payout ? (
+      {owner && payout.loaded && !payout.payout ? (
         <Banner
           tone="info"
           title="Add UPI or bank to accept online payments"

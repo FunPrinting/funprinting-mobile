@@ -42,7 +42,7 @@ export function validEmail(s: string): boolean {
 }
 // ── Team ────────────────────────────────────────────────────────────────
 export type TeamMember = { email: string; addedAt: string | null };
-export type Team = { owner: { email: string; name: string | null }; members: TeamMember[]; limit: number; role: Role | null };
+export type Team = { owner: { email: string | null; name: string | null }; members: TeamMember[]; limit: number; role: Role | null };
 const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 /** The `team` of a team answer, or null when it is not one. */
 export function parseTeam(data: unknown): Team | null {
@@ -50,7 +50,7 @@ export function parseTeam(data: unknown): Team | null {
   if (!t || typeof t !== 'object') return null;
   const o = t as Record<string, unknown>;
   const owner = o.owner && typeof o.owner === 'object' ? (o.owner as Record<string, unknown>) : null;
-  if (!owner || !str(owner.email)) return null;
+  if (!owner) return null;
   const members = Array.isArray(o.members)
     ? o.members
         .map((m) => (m && typeof m === 'object' ? (m as Record<string, unknown>) : null))
@@ -58,7 +58,7 @@ export function parseTeam(data: unknown): Team | null {
         .map((m) => ({ email: str(m.email), addedAt: str(m.addedAt) || null }))
     : [];
   const limit = typeof o.limit === 'number' && o.limit > 0 ? Math.floor(o.limit) : DEFAULT_TEAM_LIMIT;
-  return { owner: { email: str(owner.email), name: str(owner.name) || null }, members, limit, role: parseRole(o) };
+  return { owner: { email: str(owner.email) || null, name: str(owner.name) || null }, members, limit, role: parseRole(o) };
 }
 /** "2 of 5" */
 export function teamCountLabel(team: Pick<Team, 'members' | 'limit'>): string {
@@ -74,7 +74,7 @@ export function checkAddMember(input: string, team: Team | null): AddCheck {
   if (!email) return { ok: false, message: 'Enter an email address.' };
   if (!validEmail(email)) return { ok: false, message: teamErrorMessage('invalid_email', 400) };
   if (team) {
-    if (normalizeEmail(team.owner.email) === email) return { ok: false, message: 'That is the owner’s email.' };
+    if (team.owner.email && normalizeEmail(team.owner.email) === email) return { ok: false, message: 'That is the owner’s email.' };
     if (team.members.some((m) => normalizeEmail(m.email) === email)) return { ok: false, message: teamErrorMessage('already_member', 409) };
     if (teamFull(team)) return { ok: false, message: teamErrorMessage('team_full', 400) };
   }

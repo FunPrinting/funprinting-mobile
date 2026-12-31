@@ -51,6 +51,7 @@ test('parseTeam: reads the server shape, drops bad members, defaults the limit',
   });
   const t = parseTeam({ team: { owner: { email: 'o@x.in' }, members: [{ email: '' }, null, { email: 'm@x.in' }] } });
   assert.deepEqual(t, { owner: { email: 'o@x.in', name: null }, members: [{ email: 'm@x.in', addedAt: null }], limit: 5, role: null });
+  assert.deepEqual(parseTeam({ team: { owner: { email: null, name: null }, members: [] } })?.owner, { email: null, name: null });
   assert.equal(parseTeam({ team: { members: [] } }), null);
   assert.equal(parseTeam({}), null);
 });

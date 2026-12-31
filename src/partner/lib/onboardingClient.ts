@@ -5,7 +5,8 @@
  *   layout keeps the register stack on screen while `active`, even after register() has signed the partner in, so
  *   the payout and done steps can run with the new session.
  * - payoutStore: the server's masked payout (never the raw values), shared by the Jobs banner and Settings.
- * - shopStatusStore: whether the shop is still waiting for approval (GET /api/partner/profile → partner.isActive).
+ * - shopStatusStore: whether the shop is still waiting for approval (GET /api/partner/profile → partner.isActive);
+ *   the same answer feeds profileStore (role, shop name) in teamClient.ts.
  */
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
@@ -27,6 +28,7 @@ import {
 import { api, onSignedOut, sessionStore, signedInWith } from './session';
 import type { ApiCall } from '../../shared/api';
 import { createStore } from '../../shared/store';
+import { noteProfile } from './teamClient';
 
 const TIMEOUT_MS = 20_000;
 const APP_VERSION = Constants.expoConfig?.version ?? '0.0.0';
@@ -133,6 +135,7 @@ export const shopStatusStore = createStore<{ pendingApproval?: boolean }>({});
 export async function loadShopStatus(): Promise<void> {
   try {
     const res = await api<{ partner?: { isActive?: boolean } | null }>('/api/partner/profile');
+    if (res.ok) noteProfile(res.data);
     const active = res.ok ? res.data?.partner?.isActive : undefined;
     if (typeof active === 'boolean') shopStatusStore.set({ pendingApproval: !active });
   } catch {

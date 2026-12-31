@@ -4,7 +4,10 @@ import { useCallback, useState } from 'react';
 import { Alert, Platform, View } from 'react-native';
 import { requestNotificationPermission } from '../../../../../modules/printer-discovery';
 import PrinterSetup from '@/partner/components/PrinterSetup';
+import { DeleteSection } from '@/partner/components/DeleteSection';
 import { PayoutSection } from '@/partner/components/PayoutSection';
+import { ShopNameSection } from '@/partner/components/ShopNameSection';
+import { TeamSection } from '@/partner/components/TeamSection';
 import { PushSettingsSection } from '@/partner/components/PushSettings';
 import { Button, Card, PickerRow, Row, Screen, Section, SwitchRow } from '@/shared/components/ui';
 import { getActiveWebUrl } from '@/partner/lib/config';
@@ -13,6 +16,7 @@ import { activeShops, shouldAskShop, type Shop } from '@/partner/lib/partnerApi'
 import { partnerApi, savedDeviceShop, setDeviceShop } from '@/partner/lib/partnerClient';
 import { releaseCurrent, stationStore } from '@/partner/lib/printStation';
 import { signOut } from '@/partner/lib/session';
+import { loadProfile } from '@/partner/lib/teamClient';
 import { settingsStore, updateSettings } from '@/partner/lib/settings';
 import { useStore } from '@/shared/store';
 import { AppUpdateSection } from '@/shared/updates/AppUpdateSection';
@@ -25,19 +29,28 @@ export default function SettingsScreen() {
   const [shops, setShops] = useState<Shop[]>([]);
   const [shopId, setShopId] = useState<string | null>(() => savedDeviceShop());
 
+  const loadShops = useCallback(() => {
+    let live = true;
+    partnerApi.listShops().then((r) => {
+      if (live && r.ok) setShops(activeShops(r.shops));
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
   useFocusEffect(
     useCallback(() => {
       let live = true;
-      partnerApi.listShops().then((r) => {
-        if (live && r.ok) setShops(activeShops(r.shops));
-      });
+      const stopShops = loadShops();
+      void loadProfile();
       partnerApi.currentDeviceShop().then((id) => {
         if (live && id !== undefined) setShopId(id);
       });
       return () => {
         live = false;
+        stopShops();
       };
-    }, [])
+    }, [loadShops])
   );
 
   const chooseShop = async (id: string) => {
@@ -138,7 +151,9 @@ export default function SettingsScreen() {
           </Card>
         </Section>
       ) : null}
+      <ShopNameSection onRenamed={loadShops} />
       <PayoutSection />
+      <TeamSection />
       <PushSettingsSection />
 
       {settings.mode === 'station' ? <PrinterSetup /> : null}
@@ -162,6 +177,7 @@ export default function SettingsScreen() {
       <AppUpdateSection app="partner" blocked={Boolean(station.current)} blockedReason="It installs after the job printing now finishes." />
 
       <Button variant="destructive" title="Sign out" onPress={onSignOut} />
+      <DeleteSection />
     </Screen>
   );
 }

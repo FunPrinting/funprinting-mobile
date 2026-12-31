@@ -109,6 +109,7 @@ export function Row({
   onPress,
   right,
   first,
+  destructive,
   accessibilityLabel,
 }: {
   title: string;
@@ -118,6 +119,8 @@ export function Row({
   onPress?: () => void;
   right?: React.ReactNode;
   first?: boolean;
+  /** Title in the danger colour (delete actions). */
+  destructive?: boolean;
   accessibilityLabel?: string;
 }) {
   const { colors } = useTheme();
@@ -125,7 +128,7 @@ export function Row({
     <View style={[styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }]}>
       {icon ? <Icon name={icon} color={colors.primary} /> : null}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[type.body, { color: colors.text }]}>{title}</Text>
+        <Text style={[type.body, { color: destructive ? colors.danger : colors.text }]}>{title}</Text>
         {subtitle ? <Text style={[type.footnote, { color: colors.textTertiary }]}>{subtitle}</Text> : null}
       </View>
       {value ? <Text style={[type.callout, { color: colors.textTertiary }]}>{value}</Text> : null}

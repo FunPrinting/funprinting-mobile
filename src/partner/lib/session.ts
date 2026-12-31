@@ -191,7 +191,9 @@ async function doRefresh(): Promise<string> {
   const sent = tokens.refreshToken;
   const { res, data } = await postToken({ grant_type: 'refresh_token', refresh_token: sent });
   if (res.ok) {
-    await save(fromResponse(data));
+    // The refresh body has no user; keep the email from sign-in
+    const email = tokens?.email;
+    await save({ ...fromResponse(data), ...(email ? { email } : {}) });
     return tokens!.accessToken;
   }
   if (res.status === 409 && data.error === 'refresh_in_progress') {
@@ -229,6 +231,10 @@ export function currentToken() {
 
 export function deviceId() {
   return tokens?.deviceId;
+}
+/** The email this phone signed in with; undefined for sessions from before the app kept it, or the browser sign-in. */
+export function signedInEmail() {
+  return tokens?.email;
 }
 
 export type ApiResult<T = any> = { ok: boolean; status: number; data: T };
@@ -285,4 +291,12 @@ export async function signOut() {
     // offline: sign out locally anyway
   }
   await endSession('Signed out on this phone.');
+}
+/**
+ * Ends the session on this phone only, without calling the server (after the shop or account was deleted, or the
+ * member left: the server has already ended this sign-in). `message` shows on the sign-in screen.
+ */
+export async function signOutLocally(message: string) {
+  if (!tokens) return;
+  await endSession(message);
 }

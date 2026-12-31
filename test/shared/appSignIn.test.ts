@@ -175,7 +175,9 @@ test('partner body → the fp.session.v2 object the partner refresh code expects
     refreshExpiresAt: Date.parse('2025-07-01T10:00:00.000Z'),
     deviceId: 'dev_1',
     partnerId: 'p1',
+    email: 'a@b.com',
   });
+  assert.equal(partnerTokensFromSignIn({ ...PARTNER_BODY, user: undefined }, NOW).email, undefined);
   // camelCase only still works; missing ids are refused
   const camel = Object.fromEntries(Object.entries(PARTNER_BODY).filter(([k]) => !k.includes('_')));
   assert.equal(partnerTokensFromSignIn(camel, NOW).partnerId, 'p1');
