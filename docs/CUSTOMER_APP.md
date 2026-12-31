@@ -43,7 +43,7 @@ cleartext HTTP allowed for that, which release builds do not have).
 | `/order/checkout` | Contact details, pickup at shop / pickup point / home delivery (optional map pin with address search), pickup slot, online or cash at pickup, the shop's price before paying |
 | `/payment/[ref]` | Opens the Razorpay payment link and waits for `/api/payments/<ref>` to be paid |
 | `/orders`, `/orders/[id]` | My orders; order detail with progress, pickup time, shop contact, Chat with shop, Complete payment, pickup confirmation |
-| `/account` | Sign in (Google or email code), sign out, email, order notifications |
+| `/account` | Sign in (Google or email code), sign out, email, order notifications, Delete my account |
 | `/sign-in` | Sign-in screen opened from screens that need an account (modal; closes itself once signed in) |
 | `/callback` | `funprinting://callback` website (PKCE) sign-in return |
 | `/auth/callback` | `funprinting://auth/callback` Google browser sign-in return |
@@ -55,6 +55,13 @@ Customer sign-in: Google (native on Android, browser on iOS) or an email code, s
 (`src/customer/lib/session.ts`, `src/customer/lib/pkce.ts`), `/customer/app-auth`, `POST /api/customer/device-auth/token`.
 Refresh and sign-out for all methods: `POST /api/customer/device-auth/refresh | logout` (`src/shared/auth/tokens.ts`), `GET /api/customer/me`.
 Every customer call sends `Authorization: Bearer <accessToken>`; tokens are in SecureStore.
+
+Account deletion (Account → Delete, `deleteAccount()` in `src/customer/lib/session.ts`, UI in
+`src/shared/components/DangerZone.tsx`, rules in `src/shared/lib/accountDeletion.ts`): the customer types `DELETE`
+(exactly), then `POST /api/account/delete { confirm: 'DELETE' }` with the bearer token. On 200 `{ success: true }` the
+session ends on this phone and the account screen shows "Your account was deleted." Errors `{ success: false, code,
+error }`: 400 `confirm_required` / `confirm_mismatch`, 409 `orders_in_progress` (the server's own text), 429, 401, each
+shown under the field. "How account deletion works" opens `<web>/account/delete` on the connected host.
 
 Orders: `GET /api/shops/{code}`, `GET /api/partners/nearby`, `POST /api/upload-presign` → PUT to R2 →
 `POST /api/upload-finalize`, `POST /api/photo-sheet`, `GET /api/delivery/options`,
