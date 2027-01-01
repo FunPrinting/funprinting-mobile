@@ -1,6 +1,8 @@
 package expo.modules.printerdiscovery
 
 import android.content.Context
+import android.net.Network
+import android.net.nsd.DiscoveryRequest
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
@@ -13,6 +15,7 @@ import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.util.ArrayDeque
+import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -34,7 +37,7 @@ class PrinterDiscoveryModule : Module() {
     AsyncFunction("scan") { timeoutMs: Int, promise: Promise ->
       val once = SettleOnce(promise)
       try {
-        Scan(context, timeoutMs.toLong().coerceIn(1000, 15000)) { once.resolve(it) }.start()
+        Scan(context, routes, timeoutMs.toLong().coerceIn(1000, 15000)) { once.resolve(it) }.start()
       } catch (t: Throwable) {
         once.fail(t, "SCAN_FAILED", "Printer search failed")
       }
@@ -175,10 +178,12 @@ private fun background(promise: Promise, code: String, fallbackMessage: String, 
 
 private class Scan(
   private val context: Context,
+  private val routes: PrinterRoutes,
   private val timeoutMs: Long,
   private val done: (List<Map<String, Any?>>) -> Unit
 ) {
   private val main = Handler(Looper.getMainLooper())
+  private val onMain = Executor { main.post(it) }
   private val nsd = context.getSystemService(Context.NSD_SERVICE) as NsdManager
   private val results = LinkedHashMap<String, Map<String, Any?>>()
   private val pending = ArrayDeque<NsdServiceInfo>()
@@ -197,29 +202,51 @@ private class Scan(
         }
       } catch (_: Exception) {
       }
+      // Android 14+: search on each Wi-Fi / Ethernet network explicitly, so a printer's own Wi-Fi
+      // without internet (DIRECT-xx-EPSON) is searched even when mobile data is the default
+      // network. Older Android: unchanged (the system picks the networks).
+      val networks: List<Network?> = if (Build.VERSION.SDK_INT >= 34) {
+        (try { routes.localNetworks() } catch (_: Exception) { emptyList() }).ifEmpty { listOf(null) }
+      } else {
+        listOf(null)
+      }
       for (type in listOf("_ipp._tcp", "_ipps._tcp")) {
-        val listener = object : NsdManager.DiscoveryListener {
-          override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
-          override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
-          override fun onDiscoveryStarted(serviceType: String) {}
-          override fun onDiscoveryStopped(serviceType: String) {}
-          override fun onServiceLost(info: NsdServiceInfo) {}
-          override fun onServiceFound(info: NsdServiceInfo) {
-            main.post {
-              if (!finished) {
-                pending.add(info)
-                resolveNext()
+        for (network in networks) {
+          val listener = object : NsdManager.DiscoveryListener {
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onDiscoveryStarted(serviceType: String) {}
+            override fun onDiscoveryStopped(serviceType: String) {}
+            override fun onServiceLost(info: NsdServiceInfo) {}
+            override fun onServiceFound(info: NsdServiceInfo) {
+              main.post {
+                if (!finished) {
+                  pending.add(info)
+                  resolveNext()
+                }
               }
             }
           }
-        }
-        listeners.add(listener)
-        try {
-          nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
-        } catch (_: Exception) {
+          listeners.add(listener)
+          try {
+            discover(type, network, listener)
+          } catch (_: Exception) {
+          }
         }
       }
       main.postDelayed({ finish() }, timeoutMs)
+    }
+  }
+
+  /** Starts one search; [network] null = all networks (the only form before Android 14). */
+  private fun discover(type: String, network: Network?, listener: NsdManager.DiscoveryListener) {
+    if (network != null && Build.VERSION.SDK_INT >= 35) {
+      nsd.discoverServices(DiscoveryRequest.Builder(type).setNetwork(network).build(), onMain, listener)
+    } else if (network != null && Build.VERSION.SDK_INT >= 34) {
+      // DiscoveryRequest is Android 15+; on 14 the (type, protocol, network) form does the same
+      nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, network, onMain, listener)
+    } else {
+      nsd.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
     }
   }
 
@@ -227,24 +254,32 @@ private class Scan(
     if (resolving || finished) return
     val info = pending.poll() ?: return
     resolving = true
-    try {
-      @Suppress("DEPRECATION")
-      nsd.resolveService(info, object : NsdManager.ResolveListener {
-        override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-          main.post {
-            resolving = false
-            resolveNext()
-          }
+    // A service found by a per-network search carries that network (NsdServiceInfo.network):
+    // it is resolved there too
+    val listener = object : NsdManager.ResolveListener {
+      override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+        main.post {
+          resolving = false
+          resolveNext()
         }
+      }
 
-        override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
-          main.post {
-            record(serviceInfo)
-            resolving = false
-            resolveNext()
-          }
+      override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+        main.post {
+          record(serviceInfo)
+          resolving = false
+          resolveNext()
         }
-      })
+      }
+    }
+    try {
+      if (Build.VERSION.SDK_INT >= 34) {
+        @Suppress("DEPRECATION")
+        nsd.resolveService(info, onMain, listener)
+      } else {
+        @Suppress("DEPRECATION")
+        nsd.resolveService(info, listener)
+      }
     } catch (_: Exception) {
       resolving = false
       resolveNext()

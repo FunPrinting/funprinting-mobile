@@ -56,6 +56,9 @@ class PrinterRoutes(context: Context) {
     }
   }
 
+  /** The Wi-Fi / Ethernet networks the phone is connected to now (where printers are searched for). */
+  fun localNetworks(): List<Network> = snapshot().filter { it.candidate.isWifiOrEthernet }.map { it.network }
+
   private fun stillConnected(n: Network): Boolean {
     val caps = cm.getNetworkCapabilities(n) ?: return false
     return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
