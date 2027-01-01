@@ -18,6 +18,7 @@ import * as Print from 'expo-print';
 import { Platform } from 'react-native';
 import { isAvailable, probePrinter, sendIpp, printRaster, getJobStatus } from '../../../modules/printer-discovery';
 import * as ipp from './ipp';
+import { isWrongNetwork } from './printerNetwork';
 import { errorCode, isCertChanged, isUnsupported, toPrinterError, type Security } from './printerTrust';
 import type { Job, JobFile } from './jobLogic';
 import type { IppPrinter, PrinterEntry } from './printerModel';
@@ -62,8 +63,8 @@ async function ippCall(httpUrl: string, body: Uint8Array<ArrayBuffer>, timeoutMs
     res = await doFetch(httpUrl, body, timeoutMs);
   } catch (err) {
     const code = errorCode(err);
-    // Certificate changed, job maybe printed, ...: keep the native message and code
-    if (code && code !== 'PRINTER_UNREACHABLE') throw toPrinterError(err);
+    // Certificate changed, job maybe printed, not on the printer's Wi-Fi, ...: keep the native message and code
+    if ((code && code !== 'PRINTER_UNREACHABLE') || isWrongNetwork(err)) throw toPrinterError(err);
     const detail = err instanceof Error ? err.message : String(err);
     throw new Error(
       `Printer not reachable (${detail}). If a VPN or Private DNS is active on this phone, please turn it off or enable local network bypass to reach 192.168.x.x.`
