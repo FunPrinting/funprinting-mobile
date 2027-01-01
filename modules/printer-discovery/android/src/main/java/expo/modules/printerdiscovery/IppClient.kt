@@ -173,12 +173,13 @@ object IppClient {
   private fun exchange(
     url: String,
     store: TlsPinStore,
+    routes: PrinterRoutes,
     t: Timeouts,
     fixedLength: Int?,
     writeBody: (out: OutputStream, document: OutputStream, progress: DocumentProgress) -> Unit,
   ): Exchange {
     val scheme = Scheme.of(url)
-    val opened = PrinterTrust.open(URL(url), store, t.connectMs, t.readMs)
+    val opened = PrinterTrust.open(URL(url), store, routes, t.connectMs, t.readMs)
     val conn = opened.conn
     val watchdog = StallWatchdog(t.writeStallMs) { opened.abort() }
     try {
@@ -237,6 +238,7 @@ object IppClient {
   private fun exchangeWithFallback(
     startUrl: String,
     store: TlsPinStore,
+    routes: PrinterRoutes,
     t: Timeouts,
     fixedLength: (url: String) -> Int?,
     writeBody: (url: String, out: OutputStream, document: OutputStream, progress: DocumentProgress) -> Unit,
@@ -250,7 +252,7 @@ object IppClient {
       val scheme = Scheme.of(url)
       try {
         val attemptUrl = url
-        val ex = exchange(attemptUrl, store, t, fixedLength(attemptUrl)) { out, doc, progress -> writeBody(attemptUrl, out, doc, progress) }
+        val ex = exchange(attemptUrl, store, routes, t, fixedLength(attemptUrl)) { out, doc, progress -> writeBody(attemptUrl, out, doc, progress) }
         if (ex.code == 426 && scheme == Scheme.HTTP) {
           val next = IppPolicy.nextScheme(scheme, Failure.UPGRADE_REQUIRED, attempts)
           if (next != null) {
@@ -306,8 +308,8 @@ object IppClient {
   // ── Operations ─────────────────────────────────────────────────────────
 
   /** Sends a raw IPP request (built in JavaScript) and returns the HTTP status and body. */
-  fun sendIpp(urlStr: String, requestBytes: ByteArray, store: TlsPinStore): Pair<Int, ByteArray> {
-    val ex = exchangeWithFallback(toHttpUrl(urlStr), store, REQUEST, { requestBytes.size }) { _, _, doc, _ ->
+  fun sendIpp(urlStr: String, requestBytes: ByteArray, store: TlsPinStore, routes: PrinterRoutes): Pair<Int, ByteArray> {
+    val ex = exchangeWithFallback(toHttpUrl(urlStr), store, routes, REQUEST, { requestBytes.size }) { _, _, doc, _ ->
       // The body is opaque here (it may carry a document): count all of it as document data
       doc.write(requestBytes)
     }
@@ -320,7 +322,7 @@ object IppClient {
    * usual IPP paths. Stops at once when the printer is not reachable or its pinned
    * certificate changed (CERT_CHANGED).
    */
-  fun probePrinter(address: String, store: TlsPinStore): Map<String, Any?> {
+  fun probePrinter(address: String, store: TlsPinStore, routes: PrinterRoutes): Map<String, Any?> {
     val target = try {
       IppPolicy.parseTarget(address)
     } catch (e: IllegalArgumentException) {
@@ -343,7 +345,7 @@ object IppClient {
         val url = target.url(scheme, path)
         val request = buildGetPrinterAttributesRequest(IppPolicy.printerUri(url))
         val ex = try {
-          exchange(url, store, PROBE, request.size) { _, doc, _ -> doc.write(request) }
+          exchange(url, store, routes, PROBE, request.size) { _, doc, _ -> doc.write(request) }
         } catch (e: AttemptFailure) {
           when (e.failure) {
             Failure.CERT_CHANGED, Failure.CONNECT -> throw publicError(e)
@@ -416,6 +418,7 @@ object IppClient {
     pdfUri: String,
     options: Map<String, Any?>,
     store: TlsPinStore,
+    routes: PrinterRoutes,
   ): Map<String, Any?> {
     val copies = ((options["copies"] as? Number)?.toInt() ?: 1).coerceIn(1, 99)
     val color = (options["color"] as? String) ?: "color"
@@ -429,7 +432,7 @@ object IppClient {
     val pages = (options["pages"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }
     val colorPages = (options["colorPages"] as? List<*>)?.mapNotNull { (it as? Number)?.toInt() }
 
-    val ex = exchangeWithFallback(toHttpUrl(printerUrl), store, PRINT, { null }) { url, out, document, _ ->
+    val ex = exchangeWithFallback(toHttpUrl(printerUrl), store, routes, PRINT, { null }) { url, out, document, _ ->
       // 1. IPP Print-Job request header and attributes (not document data: safe to retry)
       // NOTE: For PWG Raster, copies are collated directly in the raster stream.
       // We set copies = 1 in the IPP attribute so the printer doesn't multiply the already-repeated stream.
@@ -485,9 +488,9 @@ object IppClient {
     )
   }
 
-  fun getJobStatus(printerUrl: String, jobId: Int, store: TlsPinStore): Map<String, Any?> {
+  fun getJobStatus(printerUrl: String, jobId: Int, store: TlsPinStore, routes: PrinterRoutes): Map<String, Any?> {
     val request = { url: String -> buildGetJobAttributesRequest(IppPolicy.printerUri(url), jobId) }
-    val ex = exchangeWithFallback(toHttpUrl(printerUrl), store, REQUEST, { url -> request(url).size }) { url, out, _, _ ->
+    val ex = exchangeWithFallback(toHttpUrl(printerUrl), store, routes, REQUEST, { url -> request(url).size }) { url, out, _, _ ->
       out.write(request(url))
     }
     if (ex.code in 200..299 && ex.body.size >= 8) {

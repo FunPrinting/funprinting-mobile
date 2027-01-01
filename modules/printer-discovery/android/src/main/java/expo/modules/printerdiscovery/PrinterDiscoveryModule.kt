@@ -25,6 +25,9 @@ class PrinterDiscoveryModule : Module() {
 
   private val pinStore: TlsPinStore by lazy { TlsPinStore(context.applicationContext) }
 
+  /** Which network each printer connection uses (the printer's Wi-Fi, not mobile data). */
+  private val routes: PrinterRoutes by lazy { PrinterRoutes(context.applicationContext) }
+
   override fun definition() = ModuleDefinition {
     Name("PrinterDiscovery")
 
@@ -39,14 +42,14 @@ class PrinterDiscoveryModule : Module() {
 
     AsyncFunction("probePrinter") { address: String, promise: Promise ->
       background(promise, "PROBE_FAILED", "Printer probe failed") {
-        IppClient.probePrinter(address, pinStore)
+        IppClient.probePrinter(address, pinStore, routes)
       }
     }
 
     AsyncFunction("sendIpp") { url: String, requestBase64: String, promise: Promise ->
       background(promise, "IPP_SEND_FAILED", "IPP request failed") {
         val reqBytes = Base64.decode(requestBase64, Base64.DEFAULT)
-        val (code, respBytes) = IppClient.sendIpp(url, reqBytes, pinStore)
+        val (code, respBytes) = IppClient.sendIpp(url, reqBytes, pinStore, routes)
         mapOf(
           "status" to code,
           "responseBase64" to Base64.encodeToString(respBytes, Base64.NO_WRAP)
@@ -56,13 +59,13 @@ class PrinterDiscoveryModule : Module() {
 
     AsyncFunction("printRaster") { printerUrl: String, pdfUri: String, options: Map<String, Any?>, promise: Promise ->
       background(promise, "RASTER_PRINT_FAILED", "Raster printing failed") {
-        IppClient.printRaster(context, printerUrl, pdfUri, options, pinStore)
+        IppClient.printRaster(context, printerUrl, pdfUri, options, pinStore, routes)
       }
     }
 
     AsyncFunction("getJobStatus") { printerUrl: String, jobId: Int, promise: Promise ->
       background(promise, "JOB_STATUS_FAILED", "Get job status failed") {
-        IppClient.getJobStatus(printerUrl, jobId, pinStore)
+        IppClient.getJobStatus(printerUrl, jobId, pinStore, routes)
       }
     }
 

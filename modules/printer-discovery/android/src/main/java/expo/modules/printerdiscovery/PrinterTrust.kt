@@ -216,26 +216,24 @@ internal object PrinterTrust {
 
   fun pinKey(url: URL): String = IppPolicy.pinKey(url.host, portOf(url))
 
-  /** Local-network decision before connecting (re-checked against the real peer in the handshake). */
-  private fun looksLocal(host: String): Boolean {
-    if (IppPolicy.isMdnsName(host)) return true
-    val resolved = try {
-      InetAddress.getAllByName(IppPolicy.normaliseHost(host)).map { it.address }
-    } catch (_: Exception) {
-      emptyList()
-    }
-    return IppPolicy.isLocalHost(host, resolved)
-  }
-
-  fun open(url: URL, store: TlsPinStore, connectTimeoutMs: Int, readTimeoutMs: Int): PrinterConnection {
-    val conn = url.openConnection() as HttpURLConnection
+  /**
+   * Opens [url] on the network chosen by [routes]: a local printer on the Wi-Fi / Ethernet
+   * network it is on (Network.openConnection), even when that Wi-Fi has no internet and
+   * Android would send the app's traffic over mobile data; public hosts on the default network.
+   * Throws PrinterException PRINTER_NETWORK_MISSING when the host is local but the phone is on
+   * no network that can reach it. Whether the host is local is decided here, before connecting,
+   * and checked again against the connected peer address in the TLS handshake.
+   */
+  fun open(url: URL, store: TlsPinStore, routes: PrinterRoutes, connectTimeoutMs: Int, readTimeoutMs: Int): PrinterConnection {
+    val route = routes.routeFor(url.host)
+    val conn = (route.network?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
     conn.connectTimeout = connectTimeoutMs
     conn.readTimeout = readTimeoutMs
     conn.instanceFollowRedirects = false
     conn.useCaches = false
     if (conn !is HttpsURLConnection) return PrinterConnection(conn, null, null)
 
-    if (!looksLocal(url.host)) {
+    if (!route.local) {
       // Public host: platform certificate and hostname checks, unchanged; TLS 1.2+ only
       val sockets = Tls12SocketFactory(HttpsURLConnection.getDefaultSSLSocketFactory())
       conn.sslSocketFactory = sockets
