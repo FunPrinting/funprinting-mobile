@@ -89,7 +89,10 @@ export async function scan(timeoutMs = 4000): Promise<FoundService[]> {
 /**
  * Asks a printer about itself with the native IPP client: IPPS first (certificate pinned on
  * first use), plain IPP only if IPPS never worked for it. Rejects with code CERT_CHANGED when
- * the printer's certificate is not the saved one, PRINTER_UNREACHABLE when it does not answer.
+ * the printer's certificate is not the saved one, PRINTER_UNREACHABLE when it does not answer,
+ * PRINTER_NETWORK_MISSING when the printer is local but the phone is on no Wi-Fi / Ethernet
+ * network that reaches it. Connections to local printers are opened on the printer's Wi-Fi
+ * (Network.openConnection), never over mobile data.
  */
 export async function probePrinter(address: string): Promise<PrinterProbeResult | null> {
   if (!native || !native.probePrinter) return null;

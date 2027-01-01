@@ -13,7 +13,8 @@ import type { FoundPrinter } from '@/partner/lib/discovery';
 import { canSearch, findPrinters } from '@/partner/lib/findPrinters';
 import { printerHostPort } from '@/partner/lib/ipp';
 import { chooseAirPrintPrinter, checkIppPrinter, printFile } from '@/partner/lib/printers';
-import { CERT_CHANGED_MESSAGE, isCertChanged, securityLabel, securityOf, shortFingerprint } from '@/partner/lib/printerTrust';
+import { STAY_CONNECTED_TIP } from '@/partner/lib/printerNetwork';
+import { CERT_CHANGED_MESSAGE, errorCode, isCertChanged, securityLabel, securityOf, shortFingerprint } from '@/partner/lib/printerTrust';
 import type { IppPrinter, PrinterEntry } from '@/partner/lib/printerModel';
 import { changePrinterDpi, changePrinterReverseOrder, changePrinterScaling, preferForBw, removePrinter, savePrinter, settingsStore, switchPrinter } from '@/partner/lib/settings';
 import { reverseOrderFor } from '@/partner/lib/stackOrder';
@@ -139,7 +140,7 @@ export default function PrinterSetup() {
           ]
         );
       }
-      setMessage({ tone: 'danger', title: 'Printer setup notice', text: msg });
+      setMessage({ tone: 'danger', title: errorCode(err) === 'PRINTER_NETWORK_MISSING' ? "Not on the printer's Wi-Fi" : 'Printer setup notice', text: msg });
     } finally {
       setBusy(null);
     }
@@ -171,7 +172,7 @@ export default function PrinterSetup() {
         flagCertChanged(printer.id);
         return setMessage(certChangedMessage());
       }
-      setMessage({ tone: 'danger', title: 'Test page failed', text: err instanceof Error ? err.message : undefined });
+      setMessage({ tone: 'danger', title: errorCode(err) === 'PRINTER_NETWORK_MISSING' ? "Not on the printer's Wi-Fi" : 'Test page failed', text: err instanceof Error ? err.message : undefined });
     } finally {
       setBusy(null);
     }
@@ -290,6 +291,7 @@ export default function PrinterSetup() {
         <Card>
           {canSearch ? <Button variant="secondary" title={searched ? 'Search again' : 'Find Wi-Fi printers'} onPress={search} loading={busy === 'search'} /> : <Body tone="tertiary">Searching needs the installed app (it is not available in Expo Go).</Body>}
           {searched && fresh.length === 0 && busy !== 'search' ? <Body tone="tertiary">No new printers found. Check the printer is on and on this Wi-Fi.</Body> : null}
+          {Platform.OS === 'android' ? <Body tone="tertiary">{STAY_CONNECTED_TIP}</Body> : null}
           {fresh.map((f) => (
             <View key={f.id} style={{ gap: space.xs }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>

@@ -3,6 +3,7 @@
  * retries) are made natively (modules/printer-discovery IppPolicy.kt); this file only maps
  * their error codes to messages. No React Native imports (tested with node --test).
  */
+import { WRONG_NETWORK_MESSAGE, isWrongNetwork } from './printerNetwork.ts';
 
 export type Security = 'encrypted' | 'not-encrypted';
 
@@ -10,6 +11,7 @@ export type Security = 'encrypted' | 'not-encrypted';
 export type PrinterErrorCode =
   | 'CERT_CHANGED'
   | 'PRINTER_UNREACHABLE'
+  | 'PRINTER_NETWORK_MISSING'
   | 'TLS_FAILED'
   | 'TLS_REQUIRED'
   | 'SEND_INTERRUPTED'
@@ -60,6 +62,8 @@ export function toPrinterError(err: unknown): PrinterError {
   if (err instanceof PrinterError) return err;
   const code = errorCode(err);
   if (isCertChanged(err)) return new PrinterError(CERT_CHANGED_MESSAGE, 'CERT_CHANGED');
+  // Not on the printer's Wi-Fi (or the connection left over mobile data)
+  if (isWrongNetwork(err)) return new PrinterError(WRONG_NETWORK_MESSAGE, 'PRINTER_NETWORK_MISSING');
   const message = err instanceof Error ? err.message : String(err);
   return new PrinterError(message, code);
 }
